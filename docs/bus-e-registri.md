@@ -24,7 +24,7 @@ Osservazioni del 31 dicembre 2026 sulla caldaia in esame. Gli adattatori sono un
 | `0x201C` | stato (word), deltaP in `0x2020` | 6 accesa, 11 pulizia braciere, >200 allarme |
 | `0x2026` | giri ventola fumi in `0x2028`, potenza in `0x202A` | |
 | `0x202A` | potenza 1..5 | Scrivibile |
-| `0x203C` | ingressi/uscite | Valori visti: `13/03 00 12/1a 00…`. Il bit `0x10` del byte 0 e il bit `0x08` del byte 2 cambiano ogni ~20–60 s a caldaia accesa (probabilmente uscite). Bit del termostato da identificare |
+| `0x203C` | ingressi/uscite | Valori visti: `13/03 00 12/1a 00…`. Il bit `0x10` del byte 0 e il bit `0x08` del byte 2 cambiano ogni ~20–60 s a caldaia accesa (probabilmente uscite). Bit `0x04` del byte 0 = termostato: 1 = non chiede calore (passato da 0 a 1 allo spegnimento da termostato del 31/12/2026, sempre 0 a caldaia accesa; da confermare alla riaccensione) |
 | `0x2044` | comando accensione/spegnimento | 2 = accendi, 1 = spegni, poi torna a 0 |
 | `0x2081` | codice di allarme dettagliato (FSTATUS) | Da leggere quando lo stato è > 200 |
 | `0x209A` | tempo coclea ÷10 (s) | Visto tra 1,0 e 2,8 s |

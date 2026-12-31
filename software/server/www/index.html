@@ -253,7 +253,7 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
       <div class="set-card">
         <h3>🔁 Riavvio automatico</h3>
         <div class="opt"><label class="sw"><input type="checkbox" data-opt="restartPower"><span></span></label><div><b>Dopo una mancanza di corrente</b><div class="muted">Se prima della mancanza di corrente era accesa, viene riaccesa da sola dopo 2 minuti.</div></div></div>
-        <div class="opt"><label class="sw"><input type="checkbox" data-opt="restartFlame"><span></span></label><div><b>Dopo uno spegnimento senza motivo</b><div class="muted">Per esempio fiamma che non si è accesa al primo tentativo. Funziona solo quando l'app saprà leggere il termostato <span class="tag">in verifica</span></div></div></div>
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="restartFlame"><span></span></label><div><b>Dopo uno spegnimento senza motivo</b><div class="muted">Riaccende solo se il termostato chiede ancora calore, per esempio quando la fiamma non è partita al primo tentativo. Mai con braciere pieno, cassetto cenere pieno o allarme.</div></div></div>
         <div class="opt"><div style="width:52px"></div><div><b>Tentativi prima di arrendersi</b><div class="mini-step"><button data-tries="-1">−</button><span class="num" id="triesVal"></span><button data-tries="1">+</button></div></div></div>
         <div class="rules">
           <div style="font-weight:600;margin-bottom:4px">Non riaccende mai, e ti avvisa, se:</div>
