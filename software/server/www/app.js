@@ -2,6 +2,7 @@
 const D = { now: {}, series: [], events: [], params: [], audit: [], opts: {}, ash: {}, blocks: {} };
 const $ = s => document.querySelector(s);
 const fmtT = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const pFill = cm => { const t = D.plevelTh || {}; if (cm == null || !t.full || !t.empty || t.empty <= t.full) return null; return Math.max(0, Math.min(100, Math.round((t.empty - cm) / (t.empty - t.full) * 100))); };
 const fmtDur = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
 const fmtWhen = t => { const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString(); return (today ? "dalle " : "dal " + d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " alle ") + fmtT(t); };
 const fmtTs = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -109,6 +110,7 @@ function renderHome() {
       <div class="tile"><div class="k">🏠 Stanza</div><div class="v num">${nf(n.t5, 1)}<small> °C</small></div><div class="s">sonda ambiente</div></div>
       <div class="tile"><div class="k">🌡️ Termostato</div>${n.thermo == null ? `<div class="v" style="font-size:22px">In verifica</div><div class="s">l'app sta imparando a leggerlo</div>` : `<div class="v">${n.thermo ? "Chiede calore" : "Soddisfatto"}</div>`}</div>
       <div class="tile"><div class="k">🪵 Pellet</div>${D.pelletRate != null ? `<div class="v num">${nf(D.pelletRate, 1)}<small> kg/ora</small></div><div class="s">media delle ultime ore</div>` : `<div class="v" style="font-size:22px">Sto misurando</div><div class="s">serve almeno un'ora di dati</div>`}</div>
+      <div class="tile"><div class="k">🪣 Serbatoio pellet</div>${pFill(n.plevel) == null ? `<div class="v" style="font-size:22px">—</div><div class="s">sensore non letto</div>` : `<div class="v num">${pFill(n.plevel)}<small> %</small></div><div class="s">${n.plevel >= (D.plevelTh.low ?? 1e9) ? "livello basso: carica il serbatoio" : "sensore a " + n.plevel + " cm dal pellet"}</div><div class="gauge"><i style="width:${pFill(n.plevel)}%;background:var(${n.plevel >= (D.plevelTh.low ?? 1e9) ? "--warning" : "--good"})"></i></div>`}</div>
       <div class="tile"><div class="k">🧹 Cassetto cenere</div>${ashPct() == null ? `<div class="v" style="font-size:22px">Da tarare</div><div class="s">vai in Impostazioni</div>` : `<div class="v num">${Math.round(ashPct())}<small> %</small></div><div class="gauge"><i style="width:${ashPct()}%;background:var(${ashPct() >= 85 ? "--warning" : "--good"})"></i></div>`}</div>
     </div>
     <details class="tech"><summary>Dettagli tecnici</summary><div class="techgrid">
@@ -131,6 +133,7 @@ function renderHome() {
 const CHARTS = [
   { title: "Temperatura dell'acqua", sub: "°C · la linea tratteggiata è l'obiettivo", unit: "°C", dec: 1, target: () => D.now.setT, targetLabel: "obiettivo", series: [{ k: "t1", name: "Acqua", c: "--series-1" }] },
   { title: "Temperatura dei fumi", sub: "°C · quando scende di colpo la fiamma si è abbassata", unit: "°C", dec: 0, series: [{ k: "t3", name: "Fumi", c: "--series-1" }] },
+  { title: "Pellet nel serbatoio", sub: "% · letto dal sensore a ultrasuoni; 100 = soglia di pieno, 0 = soglia di vuoto. Confrontalo con i fumi qui sopra", unit: "%", dec: 0, target: () => pFill((D.plevelTh || {}).low), targetLabel: "livello basso", series: [{ k: "pfill", name: "Serbatoio", c: "--series-1" }] },
   { title: "Regolarità della fiamma", sub: "tiraggio · dentro la fascia azzurra = regolare", unit: "", dec: 0, band: () => D.now.dp_target ? [D.now.dp_target * .85, D.now.dp_target * 1.15] : null, series: [{ k: "dp", name: "Tiraggio", c: "--series-1" }] },
   { title: "Temperatura della stanza", sub: "°C", unit: "°C", dec: 1, series: [{ k: "t5", name: "Stanza", c: "--series-1" }] },
 ];
@@ -140,6 +143,7 @@ $("#viewmode").onclick = e => { if (!e.target.dataset.m) return; viewMode = e.ta
 async function renderHistory(quiet) {
   try { await loadHistory(); } catch (e) { return; }
   const pts = D.series;
+  pts.forEach(p => p.pfill = pFill(p.plevel));
   $("#histCharts").classList.toggle("hidden", viewMode !== "chart");
   $("#histTable").classList.toggle("hidden", viewMode !== "table");
   if (pts.length < 2) { $("#histCharts").innerHTML = `<div class="card"><p class="muted">Non ci sono ancora abbastanza dati per questo periodo.</p></div>`; $("#histTable").innerHTML = ""; return; }

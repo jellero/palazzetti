@@ -19,6 +19,7 @@ CFG.read(os.path.join(ETC, "caldaia.ini"))
 LISTEN = ("127.0.0.1", int(CFG.get("web", "port", fallback="8100")))
 DP_TOL = 15                       # PAR89
 OFFLINE_S = 300
+POLLED = {0x200A, 0x201C, 0x2012, 0x2026, 0x202A, 0x2000, 0x203A, 0x203C, 0x2044, 0x209A, 0x1C30}  # letti a ogni giro dall agente
 DEFAULT_OPTS = {"restartPower": False, "restartFlame": False, "tries": 2, "mail": "",
                 "nOff": True, "nAlarm": True, "nAsh": True, "nRestart": True, "nOffline": True,
                 "ashCapKg": None, "ashBase": None}
@@ -64,6 +65,9 @@ class DB:
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT, exp INT);
         CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
         """)
+        if "plevel" not in [c[1] for c in self.c.execute("PRAGMA table_info(samples)")]:
+            self.c.execute("ALTER TABLE samples ADD COLUMN plevel INT")   # sensore ultrasuoni, cm dal pellet
+            self.c.commit()
 
     def q(self, sql, args=(), one=False):
         with self.lock:
@@ -189,6 +193,8 @@ class Link:
                 q = self.waiters.get(("R", addr))
                 if q:
                     q.put(d)
+                elif addr not in POLLED:            # letture manuali: nel log, per diagnosi
+                    log(line)
                 if addr == 0x1C30:              # ultimo registro del giro
                     logic.on_cycle()
         elif line.startswith("D "):
@@ -281,6 +287,8 @@ class Logic:
             n["pwr"] = r[0x202A][0]
         if 0x2000 in r:
             n.update(dp_target=w16(r[0x2000], 0), pellet=w16(r[0x2000], 2))
+        if 0x203A in r:
+            n["plevel"] = w16(r[0x203A], 0)   # LevelTronic: distanza sensore-pellet in cm (alto = serbatoio vuoto)
         if 0x203C in r:
             n["io"] = r[0x203C].hex(" ")
         if 0x209A in r:
@@ -311,9 +319,10 @@ class Logic:
             self.event("online", "info", "Di nuovo collegata", f"I dati sono tornati dopo {gap // 60} minuti.")
         self.last_sample = t
         self.now = n
-        db.q("INSERT OR REPLACE INTO samples VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        db.q("INSERT OR REPLACE INTO samples(t,status,t1,t2,t3,t5,dp,rpm,pwr,setp,pellet,io,plevel) "
+             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
              (t, n.get("status"), n.get("t1"), n.get("t2"), n.get("t3"), n.get("t5"), n.get("dp"),
-              n.get("rpm"), n.get("pwr"), n.get("setT"), n.get("pellet"), n.get("io")))
+              n.get("rpm"), n.get("pwr"), n.get("setT"), n.get("pellet"), n.get("io"), n.get("plevel")))
         st, pw = n["status"], n.get("pwr")
         self.t3hist = [x for x in self.t3hist if t - x[0] <= 1800] + [(t, n.get("t3"), st)]
 
@@ -662,6 +671,7 @@ def state(user):
             "audit": [dict(zip(("t", "user", "what", "old", "new", "result"), a)) for a in au],
             "opts": {k: o[k] for k in DEFAULT_OPTS if k != "ashBase"}, "params": params,
             "ash": {"kg": logic.ash_kg(), "cap": o["ashCapKg"]}, "pelletRate": pellet_rate(), "runtime": runtime(),
+            "plevelTh": {k: logic.params.get(n) for k, n in (("full", "98"), ("low", "99"), ("empty", "100"))},
             "blocks": logic.blocks, "restart": {k: logic.restart.get(k) for k in ("pending", "tries", "cause")},
             "mailReady": CFG.has_section("smtp")}
 
@@ -675,9 +685,9 @@ def history(h):
         since = now - int(h * 3600)
     span = now - since
     bucket = 30 if span <= 3 * 3600 else 60 if span <= 12 * 3600 else 120
-    rows = db.q(f"""SELECT (t/{bucket})*{bucket} AS b, avg(t1), avg(t2), avg(t3), avg(t5), avg(dp), avg(rpm), max(pwr), max(status)
+    rows = db.q(f"""SELECT (t/{bucket})*{bucket} AS b, avg(t1), avg(t2), avg(t3), avg(t5), avg(dp), avg(rpm), max(pwr), max(status), avg(plevel)
                     FROM samples WHERE t >= ? GROUP BY b ORDER BY b""", (since,))
-    keys = ("t", "t1", "t2", "t3", "t5", "dp", "rpm", "pwr", "status")
+    keys = ("t", "t1", "t2", "t3", "t5", "dp", "rpm", "pwr", "status", "plevel")
     return [{k: (round(v, 1) if isinstance(v, float) else v) for k, v in zip(keys, r)} for r in rows]
 
 
