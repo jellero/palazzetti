@@ -5,7 +5,7 @@ Osservazioni del 31 dicembre 2026 sulla caldaia in esame. Gli adattatori sono un
 ## Bus
 
 - 38400 baud, 8N1.
-- Frame di 11 byte: `[tipo][8 byte dati][marcatore][checksum]`. Il marcatore è `0x80` a caldaia accesa e `0x40` a caldaia spenta (stato 0): visto il 31/12/2026, quando a caldaia spenta l'agente non riconosceva più nessuna trama. Le richieste con marcatore `0x80` ricevono risposta anche a caldaia spenta. Il checksum è la somma dei primi 10 byte modulo 256.
+- Frame di 11 byte: `[tipo][8 byte dati][marcatore][checksum]`. Il marcatore cambia con la fase della centralina: `0x80` in funzione, `0x40` spenta (stato 0), `0x90` negli ultimi minuti dello spegnimento e all'inizio di una nuova accensione (visti il 31/12/2026). Con un marcatore sconosciuto l'agente perdeva tutte le trame; ora accetta qualsiasi marcatore con i 4 bit bassi a zero e segnala quelli mai visti. Le richieste con marcatore `0x80` ricevono risposta anche a caldaia spenta. Il checksum è la somma dei primi 10 byte modulo 256.
 - Tipi di frame:
   - `0x00`: poll della centralina.
   - `0x01`: scrittura.
