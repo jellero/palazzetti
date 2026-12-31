@@ -16,16 +16,23 @@
 
 Le soglie LevelTronic impostano pieno, avviso e vuoto; lo stato «vuoto» può arrestare la combustione secondo la funzione descritta nel manuale (pp. 19–20). L'ingresso capacitivo `I04` è una funzione distinta.
 
-## Parametri oltre 100 citati nella documentazione raccolta
+## Parametri oltre 100: confronto tra documentazioni
 
-| Parametro | Funzione indicata nei materiali raccolti | Stato delle informazioni |
+La versione 3.3 di aprile 2012 è stata ricontrollata nell'appendice C (pp. 128–129): l'elenco ordinario si conclude con PAR102; segue la sezione dei parametri nascosti. Documenti Fumis integrati in altri manuali riportano un elenco esteso.
+
+| Parametro | Funzione documentata | Stato delle informazioni |
 | --- | --- | --- |
-| `PAR101` | Durata della pulizia a soffio (*blow cleaning*) dopo lo spegnimento (*Stop Fire*) | Citato esplicitamente nell'appendice B, p. 112; **valore predefinito e campo non confermati** |
-| `PAR102` | Soglia di temperatura antigelo (*anti-freeze temperature*) | Citato esplicitamente nell'appendice B, p. 112; **campo e condizioni dettagliate non confermati** |
-| `PAR103`, `PAR104` | Velocità minima/massima della pompa modulante, secondo una precedente ricostruzione | **Da verificare sulla lista completa dell'appendice C**; non usare numerazioni o valori come definitivi |
-| `PAR105` | Precedentemente descritto come riservato | **Non verificato** nei passaggi del manuale attualmente analizzati |
+| `PAR101` | Durata della rimozione cenere tramite ventilazione dopo lo spegnimento, in secondi | Confermato nel manuale v3.3, p. 128; campo e valori OEM non confermati |
+| `PAR102` | Temperatura minima aria per la funzione antigelo | Confermato nel manuale v3.3, p. 128; limitato alla modalità stufa con timer attivo; non è una soglia antigelo acqua della caldaia |
+| `PAR103` | Velocità inferiore della pompa modulante | Presente nella documentazione Fumis estesa e nella nota tecnica in francese; non elencato nell'appendice C v3.3 |
+| `PAR104` | Velocità superiore della pompa modulante | Stesse fonti di PAR103; non elencato nell'appendice C v3.3 |
+| `PAR105` | Voce riservata | Presente nell'esempio di configurazione del manuale Alba 18; nessuna funzione operativa documentata e assente dall'elenco v3.3 |
 
-Il manuale (p. 18) cita anche le variabili nascoste **MinPumpSpeed** e **MaxPumpSpeed** per il comando della pompa asincrona su `O05`. **Non è ancora dimostrato** che la loro numerazione sia `PAR103`/`PAR104`; parametri ordinari e *hidden parameters* non vanno confusi.
+Fonti precise e link: [fonti e verifica](fonti-e-verifica.md#verifiche-documentali-del-31-dicembre-2026).
+
+Le descrizioni dei parametri 101 e 102 differiscono in alcuni dettagli tra documentazioni (ad esempio comando del ventilatore per 101). Non trasferire dettagli di funzionamento, unità di codifica, intervalli o valori tra le versioni. Non è confermata la presenza di PAR103–105 nella macchina in esame.
+
+Il manuale (p. 18) cita le variabili nascoste `MinPumpSpeed` e `MaxPumpSpeed` per il comando della pompa asincrona su `O05`. La loro funzione è affine a quella di PAR103/PAR104 nelle liste estese, ma non è dimostrata un'equivalenza di indirizzo o implementazione nel firmware OEM. I parametri ordinari e nascosti restano categorie distinte.
 
 ## Configurazione e firmware
 
@@ -52,14 +59,17 @@ Non eseguire aggiornamenti firmware né variazioni ai parametri della combustion
 
 ## Dati mancanti da raccogliere
 
-1. Modello esatto dalla targhetta Palazzetti (CT15 da confermare).
+1. Modello e codice prodotto esatti dalla targhetta Palazzetti (CT15/DC15 da chiarire; il nome del PDF dei parametri contiene DC15).
 2. Codice e revisione della scheda Fumis, con foto completa della serigrafia.
 3. Versione firmware / file configurazione caricato e assegnazione effettiva degli I/O.
 4. Dispositivi già collegati a `O06` e `I04`.
 5. Tipo di sensore pellet realmente presente e relativo cablaggio.
-6. Versione integrale dell'elenco parametri oltre `PAR100` valida per il firmware OEM.
+6. Versione integrale dell'elenco parametri oltre `PAR100` valida per il firmware OEM, con unità e intervalli ufficiali.
+7. Copia in sola lettura dei dati pertinenti di `firmware/sn.ini`, identificativi firmware mostrati dal display e metadati del file HEX (vedi [identificazione OEM](identificazione-oem.md) e [LabTools](labtools-2.7.md)).
 
 ## Stato
 
 - **Confermato sul manuale generico:** `O06`, `I04`, `F01`, `PAR91`, meccanismo proporzionale, limiti e conflitti.
 - **Non confermato sulla macchina specifica:** disponibilità di `O06`, versione firmware, funzionalità OEM, pin numerici e valori concreti di taratura.
+
+Per le differenze riscontrate fra le etichette della tabella DC15 e quelle del manuale generico, vedere [parametri modificati DC15](parametri-modificati-DC15.md#confronto-con-il-manuale-generico).

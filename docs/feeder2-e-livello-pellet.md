@@ -50,8 +50,10 @@ Se Feeder 2 occupa `O06`, il manuale (p. 83) esclude l'attivazione contemporanea
 
 La ragione è che `O06` è un'uscita **multifunzione** assegnabile a una sola funzione compatibile alla volta. `I04` è a sua volta un ingresso multifunzione: può essere occupato dal contatto porta o dal sensore per pulizia camera.
 
-## Applicazione a Palazzetti CT15: non verificata
+## Applicazione alla caldaia Palazzetti CT15/DC15: non verificata
 
 Mancano foto della serigrafia, codice scheda/revisione, schema elettrico Palazzetti specifico, firmware/configurazione effettiva e prova dell'assegnazione `O06` come Feeder 2. Il manuale Fumis generale **non basta** a certificare la disponibilità di `O06` sulla caldaia installata.
 
 **Avvertenza:** lavori su rete elettrica e impianti a combustione richiedono un tecnico qualificato. Non ponticellare sensori di sicurezza né alimentare motori per prova con connessioni improvvisate.
+
+Il nome del documento dei parametri riporta DC15; la sigla di prodotto e il firmware sono ancora da confermare. Il fatto che esista una variante Palazzetti della scheda ALPHA 65 non identifica né l'hardware installato né le associazioni funzionali di I/O. Consultare [identificazione OEM](identificazione-oem.md) e [fonti e verifica](fonti-e-verifica.md).

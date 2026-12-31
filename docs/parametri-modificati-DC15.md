@@ -28,3 +28,18 @@ Le modifiche ai limiti di temperatura e tiraggio richiedono verifica tecnica; no
 - 782618862-Manual.pdf: Fumis ALPHA v3.3, aprile 2012.
 - parametri_modificati_DC15.pdf: fonte della tabella.
 - somma + 15.txt: appunto di accesso tecnico.
+
+## Confronto con il manuale generico
+
+La tabella sopra resta una trascrizione dei dati forniti e non è stata riscritta in base al manuale. L'appendice C della guida Fumis ALPHA v3.3 (pp. 115, 123–126) mostra differenze di interpretazione da risolvere:
+
+| PAR | Confronto fra la trascrizione DC15 e la guida generica |
+| --- | --- |
+| 22, 23, 24, 28 | DC15 usa denominazioni riferite alla pressione FAN1; la guida generica prevede modalità di regolazione diverse, compresa quella a pressione. Non si può convertire il valore in giri/min, percentuale o pascal senza conoscere modalità e scala OEM. |
+| 69 | DC15 descrive un differenziale termico associato alla massima modulazione della pompa; la guida v3.3 descrive invece la soglia per il ritorno/anticondensa. Non è valida una corrispondenza automatica per numero. |
+| 71, 72 | La trascrizione riporta grandezze del gradiente; nella guida v3.3 sono voci associate alla pendenza in fase di caricamento, indicate come non definibili dall'utente. |
+| 57, 82, 83 | Parametri associati a limiti/controlli di temperatura e pressione; richiedono le unità, soglie e temporizzazioni previste dal costruttore. |
+
+Il confronto dimostra che la numerazione generica non basta a interpretare la tabella DC15. Non esiste qui una verifica strumentale dei valori né della sicurezza delle modifiche: per una valutazione serve il documento di taratura del firmware esatto e il tecnico autorizzato.
+
+Fonte: [guida Fumis ALPHA v3.3](https://www.scribd.com/document/782618862/Manual). Stato dell'identificazione: [scheda OEM](identificazione-oem.md).
