@@ -4,6 +4,12 @@ Raccolta di informazioni verificate durante l'analisi di una caldaia Palazzetti 
 
 > **Stato di identificazione:** la sigla esatta della caldaia, la revisione hardware, il firmware e la configurazione installata **non sono ancora stati verificati**. Le indicazioni sui morsetti sono relative alla documentazione generica Fumis, **non** a uno schema Palazzetti specifico.
 
+## Stato operativo della caldaia — 31 dicembre 2026
+
+**Problema principale risolto.** L'utente riferisce che la caldaia funziona ora correttamente e che la causa del precedente malfunzionamento era esclusivamente il termostato non collegato. Rimangono un paio di inconvenienti minori, non ancora descritti. Non attribuire la risoluzione a interventi sui parametri o sul firmware senza ulteriori evidenze.
+
+Lo stato operativo riportato dall'utente è distinto dalle verifiche documentali: non è una certificazione strumentale della taratura o della configurazione.
+
 ## Documenti
 
 - [Collegamenti, ingressi/uscite e secondo caricatore pellet](docs/feeder2-e-livello-pellet.md)
