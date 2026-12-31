@@ -14,7 +14,7 @@
 local DEV = "/dev/ttyACM0"
 local CMDFILE = "/tmp/fumis_cmd"
 local POLL = tonumber(arg[1]) or 15
-local REGS = { 0x200A, 0x201C, 0x2012, 0x2026, 0x202A, 0x2000, 0x203C, 0x2044, 0x209A, 0x1C30 }
+local REGS = { 0x200A, 0x201C, 0x2012, 0x2026, 0x202A, 0x2000, 0x203A, 0x203C, 0x2044, 0x209A, 0x1C30 }
 
 os.execute("stty -F " .. DEV .. " 38400 raw -echo -ixon -ixoff -crtscts cs8 -cstopb -parenb -parmrk clocal")
 local f = assert(io.open(DEV, "r+b"))
