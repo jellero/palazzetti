@@ -502,6 +502,24 @@ def audit(user, what, old, new, result):
          (int(time.time()), user, what, str(old), str(new), result))
 
 
+def runtime():
+    """Da quando è accesa e quanto ha lavorato oggi, dai campioni salvati.
+    Accesa = stato diverso da 0/1 e non in allarme. Gli intervalli senza dati
+    oltre OFFLINE_S non vengono contati."""
+    on = lambda s: s is not None and s not in (0, 1) and s < 200
+    lt = time.localtime()
+    midnight = int(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1)))
+    rows = db.q("SELECT t, status FROM samples WHERE t >= ? ORDER BY t", (midnight,))
+    today = sum(b[0] - a[0] for a, b in zip(rows, rows[1:]) if on(a[1]) and b[0] - a[0] <= OFFLINE_S)
+    last = db.q("SELECT t, status FROM samples ORDER BY t DESC LIMIT 1")
+    since, exact = None, False
+    if last and on(last[0][1]):
+        off = db.q("SELECT max(t) FROM samples WHERE status IN (0, 1) OR status >= 200")[0][0]
+        first = db.q("SELECT min(t) FROM samples WHERE t > ?", (off or 0,))[0][0]
+        since, exact = first, off is not None
+    return {"onSince": since, "onSinceExact": exact, "todayS": int(today)}
+
+
 def pellet_rate():
     rows = db.q("SELECT t, pellet FROM samples WHERE t > ? AND pellet IS NOT NULL ORDER BY t", (int(time.time()) - 6 * 3600,))
     if len(rows) < 2 or rows[-1][0] - rows[0][0] < 3600:
@@ -643,7 +661,7 @@ def state(user):
     return {"user": user, "now": n, "events": [dict(zip(("t", "kind", "sev", "title", "detail", "tech"), e)) for e in ev],
             "audit": [dict(zip(("t", "user", "what", "old", "new", "result"), a)) for a in au],
             "opts": {k: o[k] for k in DEFAULT_OPTS if k != "ashBase"}, "params": params,
-            "ash": {"kg": logic.ash_kg(), "cap": o["ashCapKg"]}, "pelletRate": pellet_rate(),
+            "ash": {"kg": logic.ash_kg(), "cap": o["ashCapKg"]}, "pelletRate": pellet_rate(), "runtime": runtime(),
             "blocks": logic.blocks, "restart": {k: logic.restart.get(k) for k in ("pending", "tries", "cause")},
             "mailReady": CFG.has_section("smtp")}
 

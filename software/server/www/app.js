@@ -2,6 +2,8 @@
 const D = { now: {}, series: [], events: [], params: [], audit: [], opts: {}, ash: {}, blocks: {} };
 const $ = s => document.querySelector(s);
 const fmtT = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const fmtDur = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+const fmtWhen = t => { const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString(); return (today ? "dalle " : "dal " + d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " alle ") + fmtT(t); };
 const fmtTs = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const fmtDay = t => { const d = new Date(t * 1000), today = new Date(); return d.toDateString() === today.toDateString() ? fmtT(t) : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + fmtT(t); };
 const nf = (v, d = 0) => v == null ? "—" : (+v).toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -100,6 +102,10 @@ function renderHome() {
     <div class="tiles">
       <div class="tile"><div class="k">💧 Acqua dei termosifoni</div><div class="v num">${nf(n.t1)}<small> °C</small></div><div class="s">obiettivo ${n.setT ?? "—"} °C</div><div class="gauge"><i style="width:${water}%"></i></div></div>
       <div class="tile"><div class="k">🔥 Fiamma</div><div class="v">${stateName(n.status)}</div><div class="s">potenza ${n.pwr ?? "—"} di 5</div><div class="dots5">${[1,2,3,4,5].map(i => `<span class="${i <= n.pwr ? "on" : ""}"></span>`).join("")}</div></div>
+      <div class="tile"><div class="k">⏱️ Accesa da</div>${(() => { const r = D.runtime || {}, now = Date.now() / 1000;
+        const tot = `oggi ${fmtDur(r.todayS || 0)} di lavoro in tutto`;
+        if (!r.onSince) return `<div class="v" style="font-size:22px">Spenta</div><div class="s">${tot}</div>`;
+        return `<div class="v num">${r.onSinceExact ? "" : "<small>oltre </small>"}${fmtDur(now - r.onSince)}</div><div class="s">${r.onSinceExact ? fmtWhen(r.onSince) : "da prima che l'app iniziasse a registrare"} · ${tot}</div>`; })()}</div>
       <div class="tile"><div class="k">🏠 Stanza</div><div class="v num">${nf(n.t5, 1)}<small> °C</small></div><div class="s">sonda ambiente</div></div>
       <div class="tile"><div class="k">🌡️ Termostato</div>${n.thermo == null ? `<div class="v" style="font-size:22px">In verifica</div><div class="s">l'app sta imparando a leggerlo</div>` : `<div class="v">${n.thermo ? "Chiede calore" : "Soddisfatto"}</div>`}</div>
       <div class="tile"><div class="k">🪵 Pellet</div>${D.pelletRate != null ? `<div class="v num">${nf(D.pelletRate, 1)}<small> kg/ora</small></div><div class="s">media delle ultime ore</div>` : `<div class="v" style="font-size:22px">Sto misurando</div><div class="s">serve almeno un'ora di dati</div>`}</div>
