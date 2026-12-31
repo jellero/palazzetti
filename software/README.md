@@ -12,6 +12,8 @@ server ── server/app.py (systemd, SQLite, 127.0.0.1:8100)
 browser ── server/www/
 ```
 
+Il collegamento fisico (adattatore USB-TTL, sdoppiatore RJ45, pannello sempre collegato) è descritto in [docs/collegamento-hardware.md](../docs/collegamento-hardware.md).
+
 ## Cartelle
 
 | Cartella | Contenuto |

@@ -18,6 +18,7 @@ Lo stato operativo riportato dall'utente è distinto dalle verifiche documentali
 - [PALAZZETTI LabTools 2.7](docs/labtools-2.7.md)
 - [Identificazione OEM, hardware e firmware: stato e dati da acquisire](docs/identificazione-oem.md)
 - [Fonti e verifica](docs/fonti-e-verifica.md)
+- [Collegamento hardware: USB-TTL, sdoppiatore RJ45, pannello](docs/collegamento-hardware.md)
 - [Bus seriale e registri osservati](docs/bus-e-registri.md)
 - [Software: interfaccia web, agente sul router, servizio](software/README.md)
 
