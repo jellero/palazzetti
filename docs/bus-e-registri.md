@@ -5,7 +5,7 @@ Osservazioni del 31 dicembre 2026 sulla caldaia in esame. Gli adattatori sono un
 ## Bus
 
 - 38400 baud, 8N1.
-- Frame di 11 byte: `[tipo][8 byte dati][0x80][checksum]`. Il checksum è la somma dei primi 10 byte modulo 256.
+- Frame di 11 byte: `[tipo][8 byte dati][marcatore][checksum]`. Il marcatore è `0x80` a caldaia accesa e `0x40` a caldaia spenta (stato 0): visto il 31/12/2026, quando a caldaia spenta l'agente non riconosceva più nessuna trama. Le richieste con marcatore `0x80` ricevono risposta anche a caldaia spenta. Il checksum è la somma dei primi 10 byte modulo 256.
 - Tipi di frame:
   - `0x00`: poll della centralina.
   - `0x01`: scrittura.
@@ -24,7 +24,7 @@ Osservazioni del 31 dicembre 2026 sulla caldaia in esame. Gli adattatori sono un
 | `0x201C` | stato (word), deltaP in `0x2020` | 6 accesa, 11 pulizia braciere, >200 allarme |
 | `0x2026` | giri ventola fumi in `0x2028`, potenza in `0x202A` | |
 | `0x202A` | potenza 1..5 | Scrivibile |
-| `0x203C` | ingressi/uscite | Valori visti: `13/03 00 12/1a 00…`. Il bit `0x10` del byte 0 e il bit `0x08` del byte 2 cambiano ogni ~20–60 s a caldaia accesa (probabilmente uscite). Bit `0x04` del byte 0 = termostato: 1 = non chiede calore (passato da 0 a 1 allo spegnimento da termostato del 31/12/2026, sempre 0 a caldaia accesa; da confermare alla riaccensione) |
+| `0x203C` | byte 0 = ingressi digitali, byte 2 = uscite digitali (un bit ciascuno) | Valori visti: `13/03 00 12/1a 00…`. Il bit `0x10` del byte 0 e il bit `0x08` del byte 2 cambiano ogni ~20–60 s a caldaia accesa (probabilmente uscite). Byte 2, uscite: `0x02` ventola fumi, `0x08` coclea (si accende e spegne col ciclo di carico, ferma durante lo spegnimento), `0x10` pompa; a caldaia spenta il byte 2 vale `00`. Ordine ipotizzato o01..o06 = bit `0x01`..`0x20`, come nella tabella I/O Fumis. Byte 0, ingressi: `0x02` attivo a caldaia in funzione e spento a caldaia ferma (pressostato/sicurezza, i02). Bit `0x04` del byte 0 = termostato: 1 = non chiede calore (passato da 0 a 1 allo spegnimento da termostato del 31/12/2026, sempre 0 a caldaia accesa; da confermare alla riaccensione) |
 | `0x2044` | comando accensione/spegnimento | 2 = accendi, 1 = spegni, poi torna a 0 |
 | `0x2081` | codice di allarme dettagliato (FSTATUS) | Da leggere quando lo stato è > 200 |
 | `0x209A` | tempo coclea ÷10 (s) | Visto tra 1,0 e 2,8 s |
@@ -56,3 +56,22 @@ Osservazioni del 31 dicembre 2026 sulla caldaia in esame. Gli adattatori sono un
 | 250 | termocoppia fumi |
 | 252 | fumi troppo caldi |
 | 253 | pellet esaurito |
+
+## Ingressi e uscite (tabella Fumis di riferimento)
+
+Da una tabella Fumis di un'altra caldaia (Ferlux Velika), non ancora tutti verificati su questa:
+
+| Sigla | Funzione |
+| --- | --- |
+| i01 | sensore porta |
+| i02 | pressostato / termostati di sicurezza |
+| i03 | termostato esterno |
+| i04 | non collegato |
+| o01 | candeletta di accensione |
+| o02 | ventola estrattore fumi |
+| o03 | non utilizzata |
+| o04 | coclea |
+| o05 | circolatore acqua |
+| o06 | non utilizzata (secondo caricatore se configurato) |
+
+Il registro per **comandare** le uscite (test uscite del menu tecnico) non è noto. L'agente registra le trame di scrittura (tipo `0x01`) fatte da altri dispositivi sul bus (righe `P`), per identificarlo usando il test uscite dal pannello.

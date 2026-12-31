@@ -73,3 +73,12 @@ Non eseguire aggiornamenti firmware né variazioni ai parametri della combustion
 - **Non confermato sulla macchina specifica:** disponibilità di `O06`, versione firmware, funzionalità OEM, pin numerici e valori concreti di taratura.
 
 Per le differenze riscontrate fra le etichette della tabella DC15 e quelle del manuale generico, vedere [parametri modificati DC15](parametri-modificati-DC15.md#confronto-con-il-manuale-generico).
+
+## Catalogo completo nell'interfaccia
+
+Tutti i parametri PAR0–PAR105 hanno una spiegazione nell'app (Impostazioni → Parametri tecnici, clic sulla riga), generata da `software/strumenti/genera_params.py` in `software/server/www/params.json`. Ogni voce indica la fonte: osservazione su questa caldaia, PDF DC15, manuale Fumis ALPHA, oppure la [tabella parametri Fumis di una Ferlux Velika 12 kW](https://www.solarweb.net/forosolar/attachments/usuarios-biomasa/30928-hidroestufa-ferlux-velika-12kw-fumis-parametriok.pdf).
+
+La numerazione Ferlux coincide con quella di questa caldaia per molti parametri (PAR0–PAR8, PAR22–PAR28, PAR51, PAR57, PAR69–PAR72, PAR82–PAR83), ma non per tutti: per esempio PAR55 vale 60 qui, fuori dal campo 150–190 della tabella. L'app lo segnala quando il valore è fuori dal campo di riferimento.
+
+L'app legge anche i limiti che la centralina accetta per ogni parametro (`LIMMIN` 0x80A2+n, `LIMMAX` 0x810C+n). Esempi letti il 31/12/2026: PAR0 8–25, PAR51 65–80, PAR56 25–60, PAR57 50–255.
+

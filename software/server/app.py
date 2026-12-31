@@ -42,6 +42,10 @@ PARAM_NAMES = {0: "Fuel Ignition time", 1: "FireCheck time", 5: "Fuel Ignition f
                51: "Setpoint acqua (SetT)", 57: "MAX Exhaust temp", 69: "Delta T H2O max modulazione pompa",
                71: "Gradient time (*5)", 72: "Delta T Gradient", 82: "MIN pressure value",
                83: "delay MIN pressure (s)", 89: "Tolleranza deltaP (%)"}
+try:      # catalogo con spiegazioni (www/params.json): i nomi servono anche per il registro delle modifiche
+    PARAM_NAMES.update({int(k): v["name"] for k, v in json.load(open(os.path.join(WWW, "params.json"), encoding="utf-8")).items()})
+except (OSError, ValueError):
+    pass
 PARAM_DC15 = {0: (20, 25), 1: (3, 8), 5: (70, 50), 6: (30, 55), 7: (80, 50), 8: (20, 30), 22: (70, 45), 23: (90, 55),
               24: (40, 35), 28: (65, 55), 57: (67, 150), 69: (2, 1), 71: (6, 10), 72: (2, 1), 82: (10, 5), 83: (30, 70)}
 
@@ -147,6 +151,7 @@ class Link:
         self.p = None
         self.raw = {}          # addr -> (t, bytes)
         self.display = None
+        self.panel = []        # scritture viste sul bus fatte dal pannello: [(t, addr, bytes hex)]
         self.lastline = 0
         self.waiters = {}      # addr -> Queue
         self.lock = threading.Lock()
@@ -197,6 +202,11 @@ class Link:
                     log(line)
                 if addr == 0x1C30:              # ultimo registro del giro
                     logic.on_cycle()
+        elif line.startswith("P "):            # scrittura del pannello (per identificare i comandi, es. test uscite)
+            m = re.match(r"P ([0-9A-F]{4}) ((?:[0-9a-f]{2} ?){6})$", line)
+            if m:
+                self.panel = (self.panel + [(int(now), m.group(1), m.group(2))])[-100:]
+                log(line)
         elif line.startswith("D "):
             self.lastline = now
             self.display = line[2:]
@@ -254,6 +264,7 @@ class Logic:
         self.dp_out = None
         self.offline_sent = False
         self.last_sample = 0
+        self.limits = db.get("plimits", {})
         self.restart = db.get("restart", {"pending": False, "tries": 0, "since": 0, "check": 0})
         self.blocks = db.get("blocks", {})
         self.manual_off = db.get("manual_off", 0)
@@ -509,6 +520,19 @@ class Logic:
         if got:
             self.params.update(got)
             db.put("params", self.params)
+        lim = {}
+        for name, start in (("lo", 0x80A2), ("hi", 0x810C)):
+            for base in range(start, start + 0x6A, 8):
+                d = link.read(base)
+                if d is None:
+                    continue
+                for i, v in enumerate(d):
+                    k = base - start + i
+                    if k < 0x6A:
+                        lim.setdefault(str(k), {})[name] = v
+        if lim:
+            self.limits = {k: [v.get("lo"), v.get("hi")] for k, v in lim.items()}
+            db.put("plimits", self.limits)
         return len(got)
 
 
@@ -645,6 +669,19 @@ class H(http.server.BaseHTTPRequestHandler):
         if u == "/api/testmail":
             ok, info = send_mail("email di prova", "Se leggi questo messaggio le notifiche della caldaia funzionano.", force=True)
             return self.send_json({"ok": ok, "info": info})
+        if u == "/api/ionames":
+            key, name = str(b.get("key", "")), str(b.get("name", "")).strip()[:60]
+            if not re.fullmatch(r"[io]\d{1,2}|x\d{1,2}", key):
+                return self.send_json({"ok": False, "info": "Ingresso o uscita non valido."})
+            names = db.get("ioNames", {})
+            old = names.get(key, "")
+            if name:
+                names[key] = name
+            else:
+                names.pop(key, None)
+            db.put("ioNames", names)
+            audit(user, f"Nome {key}", old, name or "(predefinito)", "OK")
+            return self.send_json({"ok": True})
         if u == "/api/readparams":
             return self.send_json({"ok": True, "n": logic.read_params()})
         return self.send_json({"error": "non trovato"}, 404)
@@ -674,7 +711,8 @@ def state(user):
     au = db.q("SELECT t,user,what,old,new,result FROM audit ORDER BY id DESC LIMIT 100")
     o = opts()
     params = [{"n": int(k), "addr": f"0x{0x1C00 + int(k):04X}", "value": v, "name": PARAM_NAMES.get(int(k), ""),
-               "dc15_before": PARAM_DC15.get(int(k), (None, None))[0], "dc15_after": PARAM_DC15.get(int(k), (None, None))[1]}
+               "dc15_before": PARAM_DC15.get(int(k), (None, None))[0], "dc15_after": PARAM_DC15.get(int(k), (None, None))[1],
+               "lim": logic.limits.get(k)}
               for k, v in sorted(logic.params.items(), key=lambda x: int(x[0]))]
     return {"user": user, "now": n, "events": [dict(zip(("t", "kind", "sev", "title", "detail", "tech"), e)) for e in ev],
             "audit": [dict(zip(("t", "user", "what", "old", "new", "result"), a)) for a in au],
@@ -682,7 +720,8 @@ def state(user):
             "ash": {"kg": logic.ash_kg(), "cap": o["ashCapKg"]}, "pelletRate": pellet_rate(), "runtime": runtime(),
             "plevelTh": {k: logic.params.get(n) for k, n in (("full", "98"), ("low", "99"), ("empty", "100"))},
             "blocks": logic.blocks, "restart": {k: logic.restart.get(k) for k in ("pending", "tries", "cause")},
-            "mailReady": CFG.has_section("smtp")}
+            "mailReady": CFG.has_section("smtp"), "ioNames": db.get("ioNames", {}),
+            "panel": [{"t": t, "addr": a, "data": d} for t, a, d in link.panel[-30:]][::-1]}
 
 
 def history(h):

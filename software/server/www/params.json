@@ -1,0 +1,1124 @@
+{
+"0": {
+"name": "Durata massima dell'accensione (Fuel Ignition)",
+"group": "Accensione",
+"help": "Tempo massimo che la caldaia si concede per accendere il pellet. Se allo scadere la fiamma non c'è, va in allarme mancata accensione.",
+"use": "Alzalo di 1–2 se l'allarme di mancata accensione arriva con pellet umido o candeletta stanca. Abbassarlo non serve.",
+"src": "D F",
+"range": [
+8,
+20
+],
+"unit": "min"
+},
+"1": {
+"name": "Tempo di verifica fiamma (FireCheck)",
+"group": "Accensione",
+"help": "Dopo l'accensione, per quanto tempo la caldaia controlla che la fiamma sia stabile prima di passare al funzionamento normale.",
+"use": "Di solito non si tocca. Se la fiamma si spegne subito dopo l'accensione, il problema di solito è il pellet o l'aria, non questo tempo.",
+"src": "D F",
+"range": [
+2,
+6
+],
+"unit": "min"
+},
+"2": {
+"name": "Non documentato",
+"group": "Accensione",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "?",
+"range": null,
+"unit": ""
+},
+"3": {
+"name": "Coclea: pausa in riscaldamento (HeatUp)",
+"group": "Accensione",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro durante la fase di riscaldamento (HeatUp). Unità: decimi di secondo.",
+"use": "Più alto = meno pellet in quella fase. Se all'accensione il braciere si riempie troppo e fa fumo, alza di poco; se la fiamma fatica a partire, abbassa di poco.",
+"src": "D F",
+"range": [
+0,
+200
+],
+"unit": "0,1 s"
+},
+"4": {
+"name": "Coclea: carico in riscaldamento (HeatUp)",
+"group": "Accensione",
+"help": "Per quanto gira la coclea a ogni carico durante la fase di riscaldamento (HeatUp). Unità: decimi di secondo.",
+"use": "Più alto = più pellet in quella fase. Cambia di 2–5 alla volta e guarda la prossima accensione.",
+"src": "D F",
+"range": [
+90,
+130
+],
+"unit": "0,1 s"
+},
+"5": {
+"name": "Coclea: pausa in accensione (Fuel Ignition)",
+"group": "Accensione",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro durante la fase di accensione (Fuel Ignition). Unità: decimi di secondo.",
+"use": "Più alto = meno pellet in quella fase. Se all'accensione il braciere si riempie troppo e fa fumo, alza di poco; se la fiamma fatica a partire, abbassa di poco.",
+"src": "D F",
+"range": [
+0,
+200
+],
+"unit": "0,1 s"
+},
+"6": {
+"name": "Coclea: carico in accensione (Fuel Ignition)",
+"group": "Accensione",
+"help": "Per quanto gira la coclea a ogni carico durante la fase di accensione (Fuel Ignition). Unità: decimi di secondo.",
+"use": "Più alto = più pellet in quella fase. Cambia di 2–5 alla volta e guarda la prossima accensione.",
+"src": "D F",
+"range": [
+10,
+30
+],
+"unit": "0,1 s"
+},
+"7": {
+"name": "Coclea: pausa in verifica fiamma (FireCheck)",
+"group": "Accensione",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro durante la fase di verifica fiamma (FireCheck). Unità: decimi di secondo.",
+"use": "Più alto = meno pellet in quella fase. Se all'accensione il braciere si riempie troppo e fa fumo, alza di poco; se la fiamma fatica a partire, abbassa di poco.",
+"src": "D F",
+"range": [
+0,
+200
+],
+"unit": "0,1 s"
+},
+"8": {
+"name": "Coclea: carico in verifica fiamma (FireCheck)",
+"group": "Accensione",
+"help": "Per quanto gira la coclea a ogni carico durante la fase di verifica fiamma (FireCheck). Unità: decimi di secondo.",
+"use": "Più alto = più pellet in quella fase. Cambia di 2–5 alla volta e guarda la prossima accensione.",
+"src": "D F",
+"range": [
+10,
+30
+],
+"unit": "0,1 s"
+},
+"9": {
+"name": "Coclea: pausa a potenza 1",
+"group": "Coclea in funzionamento",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro alla potenza 1. Unità: decimi di secondo.",
+"use": "Insieme al carico decide quanto pellet brucia a questa potenza. Più pausa = meno pellet.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"10": {
+"name": "Coclea: carico a potenza 1",
+"group": "Coclea in funzionamento",
+"help": "Per quanto gira la coclea a ogni carico alla potenza 1. Unità: decimi di secondo.",
+"use": "È la regolazione principale del pellet a questa potenza. Se la fiamma è debole e i fumi calano, alza di 1–2; se il braciere si riempie di pellet incombusto, abbassa.",
+"src": "F",
+"range": [
+6,
+12
+],
+"unit": "0,1 s"
+},
+"11": {
+"name": "Coclea: pausa a potenza 2",
+"group": "Coclea in funzionamento",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro alla potenza 2. Unità: decimi di secondo.",
+"use": "Insieme al carico decide quanto pellet brucia a questa potenza. Più pausa = meno pellet.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"12": {
+"name": "Coclea: carico a potenza 2",
+"group": "Coclea in funzionamento",
+"help": "Per quanto gira la coclea a ogni carico alla potenza 2. Unità: decimi di secondo.",
+"use": "È la regolazione principale del pellet a questa potenza. Se la fiamma è debole e i fumi calano, alza di 1–2; se il braciere si riempie di pellet incombusto, abbassa.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"13": {
+"name": "Coclea: pausa a potenza 3",
+"group": "Coclea in funzionamento",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro alla potenza 3. Unità: decimi di secondo.",
+"use": "Insieme al carico decide quanto pellet brucia a questa potenza. Più pausa = meno pellet.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"14": {
+"name": "Coclea: carico a potenza 3",
+"group": "Coclea in funzionamento",
+"help": "Per quanto gira la coclea a ogni carico alla potenza 3. Unità: decimi di secondo.",
+"use": "È la regolazione principale del pellet a questa potenza. Se la fiamma è debole e i fumi calano, alza di 1–2; se il braciere si riempie di pellet incombusto, abbassa.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"15": {
+"name": "Coclea: pausa a potenza 4",
+"group": "Coclea in funzionamento",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro alla potenza 4. Unità: decimi di secondo.",
+"use": "Insieme al carico decide quanto pellet brucia a questa potenza. Più pausa = meno pellet.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"16": {
+"name": "Coclea: carico a potenza 4",
+"group": "Coclea in funzionamento",
+"help": "Per quanto gira la coclea a ogni carico alla potenza 4. Unità: decimi di secondo.",
+"use": "È la regolazione principale del pellet a questa potenza. Se la fiamma è debole e i fumi calano, alza di 1–2; se il braciere si riempie di pellet incombusto, abbassa.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"17": {
+"name": "Coclea: pausa a potenza 5",
+"group": "Coclea in funzionamento",
+"help": "Quanto resta ferma la coclea tra un carico e l'altro alla potenza 5. Unità: decimi di secondo.",
+"use": "Insieme al carico decide quanto pellet brucia a questa potenza. Più pausa = meno pellet.",
+"src": "F",
+"range": null,
+"unit": "0,1 s"
+},
+"18": {
+"name": "Coclea: carico a potenza 5",
+"group": "Coclea in funzionamento",
+"help": "Per quanto gira la coclea a ogni carico alla potenza 5. Unità: decimi di secondo.",
+"use": "È la regolazione principale del pellet a questa potenza. Se la fiamma è debole e i fumi calano, alza di 1–2; se il braciere si riempie di pellet incombusto, abbassa.",
+"src": "F",
+"range": [
+19,
+23
+],
+"unit": "0,1 s"
+},
+"19": {
+"name": "Tiraggio in spegnimento (StopFire)",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi durante la fase di spegnimento (StopFire). Nel PDF DC15 è indicato come pressione (depressione obiettivo).",
+"use": "Più alto = più aria. Troppa aria all'accensione raffredda il braciere e la fiamma non parte; troppo poca fa fumo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"20": {
+"name": "Tiraggio in prova fuoco (TestFire)",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi durante la fase di prova fuoco (TestFire). Nel PDF DC15 è indicato come pressione (depressione obiettivo).",
+"use": "Più alto = più aria. Troppa aria all'accensione raffredda il braciere e la fiamma non parte; troppo poca fa fumo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"21": {
+"name": "Tiraggio in riscaldamento (HeatUp)",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi durante la fase di riscaldamento (HeatUp). Nel PDF DC15 è indicato come pressione (depressione obiettivo).",
+"use": "Più alto = più aria. Troppa aria all'accensione raffredda il braciere e la fiamma non parte; troppo poca fa fumo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"22": {
+"name": "Tiraggio in accensione (Fuel Ignition)",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi durante la fase di accensione (Fuel Ignition). Nel PDF DC15 è indicato come pressione (depressione obiettivo).",
+"use": "Più alto = più aria. Troppa aria all'accensione raffredda il braciere e la fiamma non parte; troppo poca fa fumo.",
+"src": "D F",
+"range": null,
+"unit": ""
+},
+"23": {
+"name": "Tiraggio in verifica fiamma (FireCheck)",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi durante la fase di verifica fiamma (FireCheck). Nel PDF DC15 è indicato come pressione (depressione obiettivo).",
+"use": "Più alto = più aria. Troppa aria all'accensione raffredda il braciere e la fiamma non parte; troppo poca fa fumo.",
+"src": "D F",
+"range": null,
+"unit": ""
+},
+"24": {
+"name": "Tiraggio a potenza 1",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi alla potenza 1. Su questa caldaia è un obiettivo di depressione: la ventola cambia giri per mantenerlo.",
+"use": "Fiamma alta, lunga e gialla scura con braciere che si riempie = poca aria: alza di 2–3. Fiamma corta e nervosa che spegne il pellet = troppa aria: abbassa.",
+"src": "D F",
+"range": null,
+"unit": ""
+},
+"25": {
+"name": "Tiraggio a potenza 2",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi alla potenza 2. Su questa caldaia è un obiettivo di depressione: la ventola cambia giri per mantenerlo.",
+"use": "Fiamma alta, lunga e gialla scura con braciere che si riempie = poca aria: alza di 2–3. Fiamma corta e nervosa che spegne il pellet = troppa aria: abbassa.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"26": {
+"name": "Tiraggio a potenza 3",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi alla potenza 3. Su questa caldaia è un obiettivo di depressione: la ventola cambia giri per mantenerlo.",
+"use": "Fiamma alta, lunga e gialla scura con braciere che si riempie = poca aria: alza di 2–3. Fiamma corta e nervosa che spegne il pellet = troppa aria: abbassa.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"27": {
+"name": "Tiraggio a potenza 4",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi alla potenza 4. Su questa caldaia è un obiettivo di depressione: la ventola cambia giri per mantenerlo.",
+"use": "Fiamma alta, lunga e gialla scura con braciere che si riempie = poca aria: alza di 2–3. Fiamma corta e nervosa che spegne il pellet = troppa aria: abbassa.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"28": {
+"name": "Tiraggio a potenza 5",
+"group": "Ventola fumi / tiraggio",
+"help": "Quanta aria aspira la ventola dei fumi alla potenza 5. Su questa caldaia è un obiettivo di depressione: la ventola cambia giri per mantenerlo.",
+"use": "Fiamma alta, lunga e gialla scura con braciere che si riempie = poca aria: alza di 2–3. Fiamma corta e nervosa che spegne il pellet = troppa aria: abbassa.",
+"src": "D F",
+"range": null,
+"unit": ""
+},
+"29": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"30": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"31": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"32": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"33": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"34": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"35": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"36": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"37": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"38": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"39": {
+"name": "Ventilatore ambiente 2",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"40": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"41": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"42": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"43": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"44": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"45": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"46": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"47": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"48": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"49": {
+"name": "Ventilatore ambiente 3",
+"group": "Ventilatori ambiente",
+"help": "Velocità di un ventilatore che soffia aria calda nella stanza, nelle varie fasi. Serve alle stufe ad aria.",
+"use": "Su una caldaia ad acqua di solito non c'è questo ventilatore: non serve modificarlo.",
+"src": "F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"50": {
+"name": "Raffreddamento acqua: uscita",
+"group": "Acqua e pompa",
+"help": "Di quanti gradi deve scendere l'acqua sotto l'obiettivo per uscire dalla fase di raffreddamento acqua.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": [
+1,
+20
+],
+"unit": "°C"
+},
+"51": {
+"name": "Temperatura dell'acqua (obiettivo)",
+"group": "Acqua e pompa",
+"help": "La temperatura a cui la caldaia porta l'acqua dei termosifoni. Su questa caldaia è confermato: è lo stesso valore del controllo «Temperatura acqua».",
+"use": "Cambialo dalla pagina Comandi. Più alto = termosifoni più caldi e più consumo.",
+"src": "O",
+"range": null,
+"unit": "°C"
+},
+"52": {
+"name": "Temperatura acqua massima per la modulazione",
+"group": "Acqua e pompa",
+"help": "Sopra questa temperatura la caldaia riduce la potenza per non surriscaldare l'acqua.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": [
+45,
+80
+],
+"unit": "°C"
+},
+"53": {
+"name": "Raffreddamento acqua: ingresso",
+"group": "Acqua e pompa",
+"help": "Di quanti gradi l'acqua deve superare l'obiettivo per entrare nella fase di raffreddamento acqua.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": [
+0,
+10
+],
+"unit": "°C"
+},
+"54": {
+"name": "Fumi: uscita dalla verifica fiamma",
+"group": "Fumi",
+"help": "Temperatura dei fumi che conferma la fiamma accesa e fa passare al funzionamento normale.",
+"use": "Se l'accensione fallisce anche con fiamma visibile, la soglia potrebbe essere alta.",
+"src": "F",
+"range": [
+40,
+80
+],
+"unit": "°C"
+},
+"55": {
+"name": "Fumi: massimo per la modulazione",
+"group": "Fumi",
+"help": "Sopra questa temperatura dei fumi la caldaia riduce la potenza.",
+"use": "Non alzarlo per avere più potenza: protegge scambiatore e canna fumaria.",
+"src": "F",
+"range": [
+150,
+190
+],
+"unit": "°C"
+},
+"56": {
+"name": "Fumi: fine dello spegnimento",
+"group": "Fumi",
+"help": "Lo spegnimento finisce quando i fumi scendono sotto questa temperatura.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": [
+35,
+60
+],
+"unit": "°C"
+},
+"57": {
+"name": "Fumi: temperatura massima",
+"group": "Fumi",
+"help": "Temperatura massima dei fumi: oltre questa la caldaia va in allarme fumi troppo caldi.",
+"use": "È una sicurezza: non alzarlo. Se scatta, pulisci scambiatore e canna fumaria.",
+"src": "D F",
+"range": [
+200,
+255
+],
+"unit": "°C"
+},
+"58": {
+"name": "Non documentato (gruppo fumi)",
+"group": "Fumi",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"59": {
+"name": "Fumi: minimo durante il funzionamento",
+"group": "Fumi",
+"help": "Se a caldaia accesa i fumi restano sotto questa temperatura, la caldaia considera la fiamma spenta.",
+"use": "Di solito non si tocca. Se va in allarme con fiamma debole, il problema è la fiamma, non questa soglia.",
+"src": "F",
+"range": [
+40,
+60
+],
+"unit": "°C"
+},
+"60": {
+"name": "Pulizia braciere: intervallo",
+"group": "Pulizia",
+"help": "Ogni quanti minuti di funzionamento la caldaia fa una pulizia del braciere (aria forte per soffiare via la cenere).",
+"use": "Con pellet che fa molta cenere abbassalo: pulizie più frequenti. 0 = probabilmente disattivata.",
+"src": "F",
+"range": [
+0,
+60
+],
+"unit": "min"
+},
+"61": {
+"name": "Pulizia braciere: durata",
+"group": "Pulizia",
+"help": "Quanto dura ogni pulizia del braciere.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": [
+0,
+120
+],
+"unit": ""
+},
+"62": {
+"name": "Pulizia braciere: tiraggio",
+"group": "Pulizia",
+"help": "Quanta aria aspira la ventola fumi durante la pulizia del braciere.",
+"use": "Più alto = pulizia più energica.",
+"src": "F",
+"range": [
+100,
+255
+],
+"unit": ""
+},
+"63": {
+"name": "Non documentato (gruppo pulizia)",
+"group": "Pulizia",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "?",
+"range": null,
+"unit": ""
+},
+"64": {
+"name": "Non documentato (gruppo pulizia)",
+"group": "Pulizia",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "?",
+"range": null,
+"unit": ""
+},
+"65": {
+"name": "Non documentato (gruppo pulizia)",
+"group": "Pulizia",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "?",
+"range": null,
+"unit": ""
+},
+"66": {
+"name": "Non documentato (gruppo pulizia)",
+"group": "Pulizia",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "?",
+"range": null,
+"unit": ""
+},
+"67": {
+"name": "Pompa: fine dell'anticondensa",
+"group": "Acqua e pompa",
+"help": "Temperatura media mandata/ritorno sopra la quale la pompa passa dal funzionamento anticondensa a quello normale.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": [
+30,
+70
+],
+"unit": "°C"
+},
+"68": {
+"name": "Pompa: temperatura di avvio",
+"group": "Acqua e pompa",
+"help": "Temperatura dell'acqua a cui parte la pompa dei termosifoni.",
+"use": "Più basso = i termosifoni si scaldano prima ma la caldaia resta più fredda a lungo (più condensa).",
+"src": "F",
+"range": [
+30,
+70
+],
+"unit": "°C"
+},
+"69": {
+"name": "Pompa: differenza mandata/ritorno per la modulazione",
+"group": "Acqua e pompa",
+"help": "Differenza di temperatura tra mandata e ritorno che la pompa cerca di mantenere.",
+"use": "Di solito non si tocca.",
+"src": "D F",
+"range": [
+0,
+15
+],
+"unit": "°C"
+},
+"70": {
+"name": "Durata del riscaldamento (HeatUp)",
+"group": "Accensione",
+"help": "Quanto dura la fase di riscaldamento all'inizio dell'accensione.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": [
+20,
+120
+],
+"unit": ""
+},
+"71": {
+"name": "Calcolo del gradiente: tempo",
+"group": "Fumi",
+"help": "Ogni quanto la caldaia misura di quanto salgono i fumi, per capire se la fiamma prende. Unità ×5 s nel PDF DC15.",
+"use": "Di solito non si tocca.",
+"src": "D F",
+"range": [
+0,
+255
+],
+"unit": ""
+},
+"72": {
+"name": "Calcolo del gradiente: aumento richiesto",
+"group": "Fumi",
+"help": "Di quanti gradi devono salire i fumi nell'intervallo precedente per considerare la fiamma in crescita.",
+"use": "Di solito non si tocca.",
+"src": "D F",
+"range": [
+0,
+255
+],
+"unit": "°C"
+},
+"73": {
+"name": "Correzione per tipo di pellet",
+"group": "Tipo di pellet",
+"help": "Percentuali di correzione usate per i diversi tipi di pellet selezionabili.",
+"use": "Si cambia scegliendo il tipo di pellet, non qui.",
+"src": "F",
+"range": null,
+"unit": "%"
+},
+"74": {
+"name": "Correzione per tipo di pellet",
+"group": "Tipo di pellet",
+"help": "Percentuali di correzione usate per i diversi tipi di pellet selezionabili.",
+"use": "Si cambia scegliendo il tipo di pellet, non qui.",
+"src": "F",
+"range": null,
+"unit": "%"
+},
+"75": {
+"name": "Correzione per tipo di pellet",
+"group": "Tipo di pellet",
+"help": "Percentuali di correzione usate per i diversi tipi di pellet selezionabili.",
+"use": "Si cambia scegliendo il tipo di pellet, non qui.",
+"src": "F",
+"range": null,
+"unit": "%"
+},
+"76": {
+"name": "Configurazione dell'impianto",
+"group": "Configurazione",
+"help": "Tipo di impianto (configurazione Fumis 0–4). Cambia il modo in cui la caldaia usa pompa, termostati e sonde.",
+"use": "Non modificarlo: una configurazione sbagliata cambia il comportamento di tutta la caldaia.",
+"src": "F",
+"range": [
+0,
+4
+],
+"unit": ""
+},
+"77": {
+"name": "Non documentato (configurazione)",
+"group": "Configurazione",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"78": {
+"name": "Sensore di fiamma in verifica fiamma",
+"group": "Accensione",
+"help": "Soglie usate durante la verifica fiamma.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"79": {
+"name": "Sensore di fiamma in verifica fiamma",
+"group": "Accensione",
+"help": "Soglie usate durante la verifica fiamma.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"80": {
+"name": "Sensore di fiamma in verifica fiamma",
+"group": "Accensione",
+"help": "Soglie usate durante la verifica fiamma.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"81": {
+"name": "Non documentato",
+"group": "Altro",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "?",
+"range": null,
+"unit": ""
+},
+"82": {
+"name": "Depressione minima in accensione",
+"group": "Ventola fumi / tiraggio",
+"help": "Tiraggio minimo che la caldaia deve misurare durante l'accensione. Sotto, va in allarme pressione/aria.",
+"use": "Se l'allarme aria scatta con canna fumaria pulita, controlla prima guarnizioni e sportello.",
+"src": "D F",
+"range": [
+0,
+100
+],
+"unit": ""
+},
+"83": {
+"name": "Attesa prima del controllo della depressione",
+"group": "Ventola fumi / tiraggio",
+"help": "Dopo quanti secondi dall'accensione la caldaia inizia a controllare la depressione minima.",
+"use": "Di solito non si tocca.",
+"src": "D F",
+"range": [
+0,
+120
+],
+"unit": "s"
+},
+"84": {
+"name": "Non documentato (gruppo pressione)",
+"group": "Ventola fumi / tiraggio",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"85": {
+"name": "Accumulo: differenza minima per avviare la pompa",
+"group": "Acqua e pompa",
+"help": "Con un accumulo (puffer), differenza mandata/ritorno minima per avviare la pompa.",
+"use": "Serve solo con puffer.",
+"src": "F",
+"range": [
+0,
+30
+],
+"unit": "°C"
+},
+"86": {
+"name": "Accumulo: differenza massima per la modulazione",
+"group": "Acqua e pompa",
+"help": "Con un accumulo (puffer), differenza mandata/puffer per modulare la pompa.",
+"use": "Serve solo con puffer.",
+"src": "F",
+"range": [
+0,
+30
+],
+"unit": "°C"
+},
+"87": {
+"name": "Mantenimento fiamma: ventola",
+"group": "Spegnimento e mantenimento",
+"help": "Velocità della ventola fumi nella modalità di mantenimento della brace (Keep Fire), se attiva.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"88": {
+"name": "Mantenimento fiamma: coclea",
+"group": "Spegnimento e mantenimento",
+"help": "Carico di pellet nella modalità di mantenimento della brace (Keep Fire).",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"89": {
+"name": "Mantenimento fiamma: ventola (2)",
+"group": "Spegnimento e mantenimento",
+"help": "Secondo valore di ventola nella modalità di mantenimento della brace. In versioni precedenti di questa app era indicato come tolleranza del tiraggio: non confermato.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"90": {
+"name": "Mantenimento fiamma: ripetizioni",
+"group": "Spegnimento e mantenimento",
+"help": "Ogni quanto si ripete il ciclo di mantenimento della brace.",
+"use": "Di solito non si tocca.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"91": {
+"name": "Secondo caricatore pellet (Feeder 2)",
+"group": "Configurazione",
+"help": "Comando del secondo caricatore: con sensore capacitivo è la durata in secondi del carico; senza sensore è la percentuale del tempo della coclea principale.",
+"use": "Serve solo se è installato un secondo caricatore.",
+"src": "M",
+"range": null,
+"unit": ""
+},
+"92": {
+"name": "Tipo di pellet predefinito",
+"group": "Tipo di pellet",
+"help": "Tipo di pellet usato all'avvio (1–3).",
+"use": "Scegli quello più simile al tuo pellet.",
+"src": "F",
+"range": [
+1,
+3
+],
+"unit": ""
+},
+"93": {
+"name": "Non documentato",
+"group": "Altro",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "?",
+"range": null,
+"unit": ""
+},
+"94": {
+"name": "Giorni per l'avviso di manutenzione",
+"group": "Altro",
+"help": "Dopo quanti giorni la caldaia mostra l'avviso di manutenzione.",
+"use": "Puoi adattarlo a ogni quanto fai fare la manutenzione.",
+"src": "F",
+"range": [
+84,
+255
+],
+"unit": "giorni"
+},
+"95": {
+"name": "Non documentato (gruppo acqua avanzato)",
+"group": "Acqua e pompa",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"96": {
+"name": "Non documentato (gruppo acqua avanzato)",
+"group": "Acqua e pompa",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"97": {
+"name": "Non documentato (gruppo acqua avanzato)",
+"group": "Acqua e pompa",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "F",
+"range": null,
+"unit": ""
+},
+"98": {
+"name": "Sensore livello: serbatoio pieno",
+"group": "Livello pellet",
+"help": "Distanza in cm tra il sensore a ultrasuoni e il pellet quando il serbatoio è pieno.",
+"use": "Va tarata: riempi il serbatoio e guarda la lettura del sensore nella pagina Adesso.",
+"src": "M O",
+"range": null,
+"unit": "cm"
+},
+"99": {
+"name": "Sensore livello: livello basso",
+"group": "Livello pellet",
+"help": "Distanza in cm a cui la caldaia avvisa che il pellet sta finendo (e può avviare il carico).",
+"use": "Più alto = avviso più tardi.",
+"src": "M O",
+"range": null,
+"unit": "cm"
+},
+"100": {
+"name": "Sensore livello: serbatoio vuoto",
+"group": "Livello pellet",
+"help": "Distanza in cm che la caldaia considera serbatoio vuoto.",
+"use": "Va tarata a serbatoio quasi vuoto.",
+"src": "M O",
+"range": null,
+"unit": "cm"
+},
+"101": {
+"name": "Pulizia dopo lo spegnimento",
+"group": "Spegnimento e mantenimento",
+"help": "Per quanti secondi la ventola soffia dopo lo spegnimento per togliere la cenere dal braciere.",
+"use": "Di solito non si tocca.",
+"src": "M F",
+"range": [
+0,
+255
+],
+"unit": "s"
+},
+"102": {
+"name": "Temperatura di riaccensione",
+"group": "Spegnimento e mantenimento",
+"help": "Temperatura usata per decidere la riaccensione dopo uno spegnimento.",
+"use": "Di solito non si tocca.",
+"src": "M F",
+"range": null,
+"unit": ""
+},
+"103": {
+"name": "Pompa modulante: velocità minima",
+"group": "Acqua e pompa",
+"help": "Velocità minima della pompa modulante, se presente.",
+"use": "Serve solo con pompa modulante.",
+"src": "M",
+"range": null,
+"unit": ""
+},
+"104": {
+"name": "Pompa modulante: velocità massima",
+"group": "Acqua e pompa",
+"help": "Velocità massima della pompa modulante, se presente.",
+"use": "Serve solo con pompa modulante.",
+"src": "M",
+"range": null,
+"unit": ""
+},
+"105": {
+"name": "Riservato",
+"group": "Altro",
+"help": "Funzione non documentata per questa caldaia.",
+"use": "Non modificarlo: senza sapere a cosa serve, un valore sbagliato può causare allarmi o funzionamento anomalo.",
+"src": "M",
+"range": null,
+"unit": ""
+}
+}

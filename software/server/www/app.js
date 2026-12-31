@@ -292,7 +292,7 @@ function renderSettings() {
   $("#mail").onchange = () => saveOpt({ mail: $("#mail").value.trim() }, "Indirizzo salvato");
   $("#mailNote").classList.toggle("hidden", !!D.mailReady);
   $("#mailTest").onclick = async () => { const r = await api("/api/testmail", {}); toast(r.ok ? "Email inviata: controlla la posta" : r.info, 5000); };
-  renderAsh(); if (!document.querySelector("#pTable input:focus")) renderParamTable(); renderAudit();
+  renderAsh(); if (!document.querySelector("#pTable input:focus")) renderParamTable(); renderAudit(); renderIO();
 }
 async function saveOpt(obj, msg = "Salvato") { const r = await api("/api/options", obj); toast(r.ok ? msg : r.info); load(); }
 function showT() { $("#tVal").textContent = (tDraft ?? "—") + " °C"; $("#tSave").classList.toggle("hidden", tDraft === D.now.setT); }
@@ -325,16 +325,70 @@ $("#editParams").onchange = e => {
     () => { paramsEditable = true; $("#editParams").checked = true; renderParamTable(); }, "Ho capito, abilita");
 };
 $("#reloadParams").onclick = async () => { toast("Lettura dei parametri… (circa un minuto)", 4000); const r = await api("/api/readparams", {}); toast(`Letti ${r.n} parametri`); load(); };
+let PCAT = {}, openPar = null;
+fetch("params.json").then(r => r.json()).then(j => { PCAT = j; if (D.params.length) renderParamTable(); }).catch(() => {});
+const SRC = { O: "osservato su questa caldaia", D: "PDF parametri DC15", M: "manuale Fumis ALPHA", F: "tabella Fumis di un'altra caldaia", "?": "nessuna fonte" };
+function parHelp(p, c) {
+  const lim = p.lim && p.lim[1] ? `${p.lim[0]}–${p.lim[1]}` : "non ancora letti (premi «Rileggi dalla caldaia»)";
+  const out = c.range && (p.value < c.range[0] || p.value > c.range[1]);
+  return `<div class="phelp">
+    <p><b>A cosa serve.</b> ${esc(c.help)}</p>
+    <p><b>Come usarlo.</b> ${esc(c.use)}</p>
+    <div class="pmeta"><span>Valore attuale <b class="num">${p.value}${c.unit ? " " + esc(c.unit) : ""}</b></span><span>Valori accettati dalla caldaia <b class="num">${lim}</b></span>${p.dc15_before != null ? `<span>Fabbrica DC15 <b class="num">${p.dc15_before}</b> · tabella git <b class="num">${p.dc15_after}</b></span>` : ""}<span>Registro ${p.addr}</span></div>
+    ${out ? `<p class="warnline">⚠️ Il valore attuale (${p.value}) è fuori dal campo ${c.range[0]}–${c.range[1]} della tabella di riferimento: su questa caldaia il parametro potrebbe avere un significato diverso. Non modificarlo senza conferma.</p>` : ""}
+    <p class="muted" style="font-size:13px">Fonte: ${c.src.split(" ").map(k => SRC[k] || k).join(", ")}${/[FM]/.test(c.src) && !/[OD]/.test(c.src) ? ". Il significato non è ancora verificato su questa caldaia." : "."}</p></div>`;
+}
 function renderParamTable() {
-  const rows = D.params.filter(p => p.name || paramsEditable);
-  $("#pTable").innerHTML = !D.params.length ? `<tbody><tr><td class="muted">Parametri non ancora letti: premi «Rileggi dalla caldaia».</td></tr></tbody>` :
-    `<thead><tr><th>PAR</th><th>Descrizione</th><th class="r">Valore</th><th class="r">Fabbrica</th><th class="r">Tabella git</th></tr></thead><tbody>` +
-    rows.map(p => `<tr><td class="num">${p.n}</td><td class="wrap">${esc(p.name)}</td><td class="r num">${paramsEditable ? `<input type="number" data-par="${p.n}" value="${p.value}" min="0" max="255">` : `<b>${p.value}</b>`}${p.dc15_after != null && p.dc15_after !== p.value ? ` <span class="tag">diverso</span>` : ""}</td><td class="r num">${p.dc15_before ?? ""}</td><td class="r num">${p.dc15_after ?? ""}</td></tr>`).join("") + `</tbody>`;
-  document.querySelectorAll("[data-par]").forEach(inp => inp.onchange = () => {
-    const p = D.params.find(x => x.n === +inp.dataset.par), v = +inp.value;
-    if (!(v >= 0 && v <= 255) || v === p.value) { inp.value = p.value; return; }
-    ask(`Cambiare PAR${p.n}?`, `${p.value} → ${v}`, `${p.name || "Parametro"} · registro ${p.addr}.`, async () => { await send({ what: "param", n: p.n, value: v }, `PAR${p.n} = ${v} confermato dalla caldaia`); renderParamTable(); }, "Conferma", () => { inp.value = p.value; });
+  if (!D.params.length) { $("#pTable").innerHTML = `<tbody><tr><td class="muted">Parametri non ancora letti: premi «Rileggi dalla caldaia».</td></tr></tbody>`; return; }
+  let html = `<thead><tr><th>PAR</th><th>Descrizione</th><th class="r">Valore</th></tr></thead><tbody>`, group = null;
+  D.params.forEach(p => {
+    const c = PCAT[p.n] || { name: p.name || "Parametro", group: "Altro", help: "Nessuna descrizione.", use: "Non modificarlo.", src: "?" };
+    if (c.group !== group) { group = c.group; html += `<tr class="pgroup"><td colspan="3">${esc(group)}</td></tr>`; }
+    const diff = p.dc15_after != null && p.dc15_after !== p.value;
+    html += `<tr class="prow${openPar === p.n ? " open" : ""}" data-open="${p.n}"><td class="num">${p.n}</td><td class="wrap">${esc(c.name)} <span class="chev">${openPar === p.n ? "▴" : "▾"}</span></td><td class="r num">${paramsEditable ? `<input type="number" data-par="${p.n}" value="${p.value}" min="${p.lim ? p.lim[0] : 0}" max="${p.lim && p.lim[1] ? p.lim[1] : 255}">` : `<b>${p.value}</b>`}${diff ? ` <span class="tag">diverso</span>` : ""}</td></tr>`;
+    if (openPar === p.n) html += `<tr class="pdetail"><td colspan="3">${parHelp(p, c)}</td></tr>`;
   });
+  $("#pTable").innerHTML = html + `</tbody>`;
+  document.querySelectorAll("[data-open]").forEach(tr => tr.onclick = e => { if (e.target.tagName === "INPUT") return; const n = +tr.dataset.open; openPar = openPar === n ? null : n; renderParamTable(); });
+  document.querySelectorAll("[data-par]").forEach(inp => inp.onchange = () => {
+    const p = D.params.find(x => x.n === +inp.dataset.par), v = +inp.value, c = PCAT[p.n] || {};
+    if (!(v >= 0 && v <= 255) || v === p.value) { inp.value = p.value; return; }
+    if (p.lim && p.lim[1] && (v < p.lim[0] || v > p.lim[1])) { toast(`La caldaia accetta solo da ${p.lim[0]} a ${p.lim[1]}`); inp.value = p.value; return; }
+    ask(`Cambiare PAR${p.n}?`, `${p.value} → ${v}`, `${c.name || p.name || "Parametro"}. ${c.use || ""}`, async () => { await send({ what: "param", n: p.n, value: v }, `PAR${p.n} = ${v} confermato dalla caldaia`); renderParamTable(); }, "Conferma", () => { inp.value = p.value; });
+  });
+}
+
+/* ingressi e uscite: byte 0 di 0x203C = ingressi, byte 2 = uscite (un bit ciascuno) */
+const IO = [
+  { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "da confermare" },
+  { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "acceso a caldaia in funzione, spento a caldaia ferma" },
+  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "acceso = non chiede calore", inv: true },
+  { key: "i4", byte: 0, bit: 0x08, kind: "in", name: "i04 · non collegato" },
+  { key: "x5", byte: 0, bit: 0x10, kind: "in", name: "segnale da identificare", note: "cambia ogni ~20 s a caldaia accesa" },
+  { key: "o1", byte: 2, bit: 0x01, kind: "out", name: "o01 · candeletta di accensione" },
+  { key: "o2", byte: 2, bit: 0x02, kind: "out", name: "o02 · ventola fumi" },
+  { key: "o3", byte: 2, bit: 0x04, kind: "out", name: "o03 · non usata" },
+  { key: "o4", byte: 2, bit: 0x08, kind: "out", name: "o04 · coclea" },
+  { key: "o5", byte: 2, bit: 0x10, kind: "out", name: "o05 · pompa (circolatore)" },
+  { key: "o6", byte: 2, bit: 0x20, kind: "out", name: "o06 · non usata / secondo caricatore" },
+];
+function renderIO() {
+  const b = (D.now.io || "").split(" ").map(h => parseInt(h, 16));
+  const row = x => {
+    const on = b.length > x.byte ? !!(b[x.byte] & x.bit) : null, nm = (D.ioNames || {})[x.key];
+    return `<tr><td class="num">${x.kind === "in" ? "Ingresso" : "Uscita"}</td><td class="wrap"><b>${esc(nm || x.name)}</b>${nm ? `<div class="muted" style="font-size:12px">${esc(x.name)}</div>` : ""}${x.note ? `<div class="muted" style="font-size:12px">${esc(x.note)}</div>` : ""}</td>
+      <td>${on == null ? "—" : `<span class="dot" style="background:var(${on ? "--good" : "--line"})"></span>${on ? "attivo" : "spento"}`}</td>
+      <td class="r"><button class="btn small" data-ioname="${x.key}">Rinomina</button></td></tr>`;
+  };
+  $("#ioTable").innerHTML = `<thead><tr><th>Tipo</th><th>Nome</th><th>Adesso</th><th></th></tr></thead><tbody>${IO.map(row).join("")}</tbody>`;
+  document.querySelectorAll("[data-ioname]").forEach(bt => bt.onclick = async () => {
+    const x = IO.find(i => i.key === bt.dataset.ioname), cur = (D.ioNames || {})[x.key] || "";
+    const v = prompt(`Nuovo nome per «${x.name}» (vuoto = nome predefinito)`, cur);
+    if (v == null) return;
+    await api("/api/ionames", { key: x.key, name: v }); toast("Nome salvato"); load();
+  });
+  $("#panelLog").innerHTML = (D.panel || []).length ? `<thead><tr><th>Quando</th><th>Registro</th><th>Dati</th></tr></thead><tbody>${D.panel.map(p => `<tr><td class="num">${fmtTs(p.t)}</td><td class="num">0x${p.addr}</td><td class="num">${p.data}</td></tr>`).join("")}</tbody>`
+    : `<tbody><tr><td class="muted">Nessun comando del pannello registrato finora.</td></tr></tbody>`;
 }
 function renderAudit() {
   $("#audit").innerHTML = `<thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th><th class="r">Da</th><th class="r">A</th><th>Esito</th></tr></thead><tbody>` +
