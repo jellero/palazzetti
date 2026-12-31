@@ -299,7 +299,9 @@ class Logic:
         if 0x2081 in r:
             n["fstatus"] = r[0x2081][0]
         n["dp_tol"] = DP_TOL
-        n["thermo"] = None        # ingresso termostato: bit di 0x203C ancora da identificare
+        # termostato: bit 0x04 del byte 0 di 0x203C, 1 = contatto aperto (non chiede calore).
+        # Visto passare 0 -> 1 allo spegnimento da termostato del 31/12/2026; sempre 0 in 322 campioni a caldaia accesa.
+        n["thermo"] = (not (r[0x203C][0] & 0x04)) if 0x203C in r else None
         return n
 
     def on_cycle(self):
@@ -426,6 +428,13 @@ class Logic:
                            f"Per {gap} secondi non sono arrivati dati (probabile mancanza di corrente), poi la caldaia era spenta.",
                            mail_opt="nOff")
                 self.restart.update(pending=True, cause="power", since=time.time())
+            elif n.get("thermo") is False:
+                self.event("status", "info", "Spenta dal termostato", "La casa è in temperatura: il termostato non chiede più calore.")
+            elif n.get("thermo") is True:
+                self.event("off", "warning", "Spenta mentre il termostato chiede calore",
+                           "Si è spenta senza un allarme anche se il termostato chiede calore: probabile problema di accensione o di fiamma. "
+                           "Controlla il braciere e il pellet nel serbatoio.", f"da stato {ps}", mail_opt="nOff")
+                self.restart.update(pending=True, cause="flame", since=time.time())
             else:
                 self.event("off", "warning", "La caldaia si è spenta",
                            "Si è spenta senza un allarme. Può essere il termostato che non chiede più calore oppure un problema di accensione.",
