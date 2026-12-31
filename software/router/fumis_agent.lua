@@ -4,6 +4,7 @@
 --   R <ADDR> <8 byte hex>          lettura riuscita
 --   D <testo>                      il display del pannello è cambiato
 --   W <ADDR> <val> OK|ERR <motivo> esito di una scrittura
+--   P <ADDR> <6 byte hex>          scrittura (tipo 0x01) fatta da un altro dispositivo sul bus, di solito il pannello
 --   I <messaggio>                  informazione
 -- Comandi: righe nel file /tmp/fumis_cmd ("R 203C", "W 202A 5"), letto e cancellato a ogni giro.
 -- Scritture ammesse:
@@ -28,7 +29,8 @@ local SEG = { [0x3f]="0",[0x06]="1",[0x5b]="2",[0x4f]="3",[0x66]="4",[0x6d]="5",
   [0x08]="_",[0x00]=" " }
 
 local function sum10(b) local s = 0 for i = 1, 10 do s = s + b[i] end return s % 256 end
-local function valid(b) return b[10] == 0x80 and sum10(b) == b[11] end
+-- byte 10: 0x80 a caldaia accesa, 0x40 a caldaia spenta (visto il 31/12/2026); il resto della trama non cambia
+local function valid(b) return (b[10] == 0x80 or b[10] == 0x40) and sum10(b) == b[11] end
 local function frame(t, addr, v)
   local r = { t, addr % 256, math.floor(addr / 256) % 256, v or 0, 0, 0, 0, 0, 0, 0 }
   r[11] = sum10(r)
@@ -37,7 +39,7 @@ end
 local function same(a, b) for i = 1, 11 do if a[i] ~= b[i] then return false end end return true end
 local function hex(d) local h = {} for i, v in ipairs(d) do h[i] = string.format("%02x", v) end return table.concat(h, " ") end
 
-local win, disp = {}, nil
+local win, disp, lastSent, lastP = {}, nil, nil, nil
 local function getbyte()
   local c = f:read(1)
   if not c then print("I seriale chiusa"); os.exit(1) end
@@ -48,6 +50,12 @@ local function getbyte()
     for i = 2, 9 do t[#t + 1] = (SEG[win[i] % 128] or "?") .. (win[i] >= 128 and "." or "") end
     t = table.concat(t)
     if t ~= disp then disp = t; print("D " .. t) end
+  end
+  if #win == 11 and win[1] == 0x01 and valid(win) and not (lastSent and same(win, lastSent)) then
+    local d = {}
+    for i = 4, 9 do d[#d + 1] = win[i] end
+    local line = string.format("P %02X%02X %s", win[3], win[2], hex(d))
+    if line ~= lastP then lastP = line; print(line) end      -- solo quando cambia, per non riempire il log
   end
   return #win == 11
 end
@@ -62,6 +70,7 @@ end
 local function send(req)
   -- ultima barriera: solo letture, oppure scritture già controllate da allowed()
   assert(req[1] == 0x02 or req[1] == 0x01)
+  lastSent = req
   f:write(string.char(unpack(req))); f:flush(); win = {}
 end
 

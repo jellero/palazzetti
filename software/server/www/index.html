@@ -128,6 +128,14 @@ tr:last-child td { border-bottom: 0; }
 .ev ol { margin: 8px 0 0; padding-left: 20px; font-size: 15px; }
 .sev { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; }
 .sev.critical { background: var(--critical); color: #fff; } .sev.warning { background: var(--warning); color: #191919; } .sev.info { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--line); }
+tr.pgroup td { background: var(--bg); font-weight: 600; color: var(--text-2); font-size: 13px; padding-top: 14px; }
+tr.prow { cursor: pointer; } tr.prow:hover td { background: var(--band); } tr.prow.open td { background: var(--band); }
+.chev { color: var(--text-2); font-size: 12px; }
+tr.pdetail td { background: var(--band); white-space: normal; }
+.phelp p { margin: 6px 0; max-width: 70ch; line-height: 1.45; }
+.pmeta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--text-2); margin: 8px 0; }
+.warnline { color: var(--text); border-left: 3px solid var(--warning); padding-left: 8px; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
 .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px dashed var(--text-2); color: var(--text-2); }
 .group-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; }
 .group-sum div { display: flex; justify-content: space-between; gap: 10px; }
@@ -284,6 +292,13 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
         <summary>Parametri tecnici</summary>
         <div class="toolbar" style="margin-top:4px"><label class="sw"><input type="checkbox" id="editParams"><span></span></label><span>Abilita modifiche</span><button class="btn" id="reloadParams" style="margin-left:auto">Rileggi dalla caldaia</button></div>
         <div class="tablewrap" style="margin-bottom:14px"><table id="pTable"></table></div>
+      </details>
+      <details class="tech">
+        <summary>Ingressi e uscite</summary>
+        <p class="muted" style="font-size:14px">Lo stato è letto dalla caldaia ogni 20 secondi. I nomi vengono da una tabella Fumis e da quello che si è visto su questa caldaia: puoi cambiarli con «Rinomina».</p>
+        <div class="tablewrap" style="margin-bottom:10px"><table id="ioTable"></table></div>
+        <p class="muted" style="font-size:14px"><b>Comandare le uscite.</b> Non è ancora possibile: il registro che la centralina usa per il test delle uscite non è documentato. Per trovarlo, a caldaia spenta e fredda, entra nel menu tecnico del pannello e prova le uscite una alla volta: qui sotto compaiono i comandi che il pannello manda alla caldaia.</p>
+        <div class="tablewrap" style="margin-bottom:14px"><table id="panelLog"></table></div>
       </details>
       <details class="tech">
         <summary>Registro delle modifiche</summary>
