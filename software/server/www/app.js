@@ -1,0 +1,348 @@
+"use strict";
+const D = { now: {}, series: [], events: [], params: [], audit: [], opts: {}, ash: {}, blocks: {} };
+const $ = s => document.querySelector(s);
+const fmtT = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const fmtDur = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+const fmtWhen = t => { const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString(); return (today ? "dalle " : "dal " + d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " alle ") + fmtT(t); };
+const fmtTs = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const fmtDay = t => { const d = new Date(t * 1000), today = new Date(); return d.toDateString() === today.toDateString() ? fmtT(t) : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + fmtT(t); };
+const nf = (v, d = 0) => v == null ? "—" : (+v).toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const STATE = { 0: "Spenta", 1: "Spenta (timer)", 2: "Controllo prima dell'accensione", 3: "Preriscaldamento", 4: "Accensione: carica il pellet", 5: "Accensione: controllo fiamma", 6: "Accesa", 9: "Raffreddamento acqua", 10: "Fiamma in spegnimento", 11: "Pulizia automatica del braciere", 12: "Raffreddamento" };
+const stateName = s => s == null ? "—" : s > 200 ? "In allarme" : (STATE[s] || "Altro stato");
+let preview = null;   // anteprima di un allarme dalla guida
+
+/* ---------- server ---------- */
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? { credentials: "same-origin" } :
+    { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-Caldaia": "1" }, body: JSON.stringify(body) });
+  if (r.status === 401) { showLogin(); throw new Error("login"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && r.status !== 403 && r.status !== 429) throw new Error(j.error || "errore " + r.status);
+  if (!r.ok) j.ok = false;
+  return j;
+}
+async function load() {
+  const s = await api("/api/state");
+  Object.assign(D, s);
+  renderAll();
+}
+async function loadHistory() { D.series = await api("/api/history?h=" + rangeH); }
+
+/* ---------- login ---------- */
+function showLogin() { $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); clearInterval(timer); }
+let timer = null;
+async function showApp() {
+  await load();
+  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+  clearInterval(timer);
+  timer = setInterval(async () => { try { await load(); if (!$("#v-andamento").classList.contains("hidden")) renderHistory(true); } catch (e) {} }, 10000);
+}
+$("#loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#loginErr").textContent = "";
+  try {
+    const r = await api("/api/login", { user: $("#u").value, password: $("#p").value });
+    if (r.ok) { $("#p").value = ""; showApp(); } else $("#loginErr").textContent = r.error || "Accesso non riuscito.";
+  } catch (err) { $("#loginErr").textContent = "Server non raggiungibile."; }
+});
+$("#logout").onclick = async () => { try { await api("/api/logout", {}); } catch (e) {} location.reload(); };
+
+$("#nav").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return; const v = b.dataset.v;
+  document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "v-" + v));
+  if (v === "andamento") renderHistory();
+  window.scrollTo(0, 0);
+};
+function segOn(sel, btn) { document.querySelectorAll(sel + " button").forEach(b => b.classList.toggle("on", b === btn)); }
+function toast(msg, ms = 3000) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
+function renderAll() {
+  const off = $("#offline");
+  off.classList.toggle("hidden", !!D.now.online);
+  off.textContent = D.now.t ? `⚠️ Nessun dato dalla caldaia dalle ${fmtDay(D.now.t)}: valori non aggiornati.` : "⚠️ In attesa dei primi dati dalla caldaia…";
+  renderHome(); renderAvvisi(); renderSettings();
+}
+
+/* ---------- ADESSO ---------- */
+const recentWarnings = mins => D.events.filter(e => e.sev === "warning" && e.t > Date.now() / 1000 - mins * 60);
+const alarmFor = code => ALARMS.find(a => a.code === code);
+function verdict() {
+  const n = D.now;
+  if (preview) return { cls: "critical", icon: preview.icon, title: preview.title, text: preview.what, steps: preview.todo };
+  if (!n.online) return { cls: "warning", icon: "📶", title: "Caldaia non raggiungibile", text: "Non arrivano dati. Può essere mancata la corrente o internet di casa.", steps: ["Controlla che in casa ci sia corrente.", "Controlla che il router di casa sia acceso.", "Se la caldaia è accesa e funziona, non serve fare altro: i dati torneranno da soli."] };
+  if (n.status > 200) {
+    const a = alarmFor(n.status);
+    return a ? { cls: "critical", icon: a.icon, title: a.title, text: a.what, steps: a.todo }
+      : { cls: "critical", icon: "🚨", title: "Allarme della caldaia", text: `Codice ${n.status}. Guarda cosa scrive il pannello della caldaia.`, steps: ["Leggi il codice sul pannello e cercalo nella Guida agli allarmi."] };
+  }
+  const bl = Object.entries(D.blocks || {});
+  if (bl.length) return { cls: "critical", icon: "⛔", title: "Serve un tuo controllo", text: bl.map(([, b]) => b.text).join(" "), unblock: bl.map(([k]) => k) };
+  if (n.status === 0 || n.status === 1) return { cls: "warning", icon: "⏸️", title: "Spenta", text: "La caldaia è spenta. Puoi riaccenderla da Impostazioni." };
+  if (n.status !== 6 && n.status !== 11) return { cls: "warning", icon: "⏳", title: stateName(n.status), text: "La caldaia sta cambiando fase. Non serve fare nulla." };
+  const irr = recentWarnings(60).filter(e => e.kind === "t3drop").length;
+  if (irr >= 4) return { cls: "warning", icon: "🔥", title: "Funziona, ma la fiamma è irregolare",
+    text: `Nell'ultima ora la fiamma si è abbassata e ripresa ${irr} volte. La caldaia scalda lo stesso, ma rende meno.`,
+    steps: ["Alla prossima occasione, a caldaia spenta e fredda, pulisci il braciere e libera i fori.", "Controlla che lo sportello chiuda bene."] };
+  return { cls: "good", icon: "✅", title: "Tutto a posto", text: `La caldaia è accesa e scalda a potenza ${n.pwr}.` };
+}
+function renderHome() {
+  const n = D.now, v = verdict();
+  const water = n.t1 != null && n.setT ? Math.max(0, Math.min(100, (n.t1 - 20) / (n.setT - 20) * 100)) : 0;
+  $("#v-casa").innerHTML = `
+    <div class="hero ${v.cls}">
+      <div class="big" aria-hidden="true">${v.icon}</div>
+      <div>
+        <h2>${esc(v.title)}</h2><p>${esc(v.text)}</p>
+        ${v.steps ? `<div style="margin-top:10px;font-weight:600">Cosa fare</div><ol>${v.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+        ${preview ? `<button class="btn" id="clearSim">Chiudi l'anteprima</button>` : ""}
+        ${v.unblock ? `<button class="btn" id="unblock">Ho controllato e sistemato</button>` : ""}
+      </div>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="k">💧 Acqua dei termosifoni</div><div class="v num">${nf(n.t1)}<small> °C</small></div><div class="s">obiettivo ${n.setT ?? "—"} °C</div><div class="gauge"><i style="width:${water}%"></i></div></div>
+      <div class="tile"><div class="k">🔥 Fiamma</div><div class="v">${stateName(n.status)}</div><div class="s">potenza ${n.pwr ?? "—"} di 5</div><div class="dots5">${[1,2,3,4,5].map(i => `<span class="${i <= n.pwr ? "on" : ""}"></span>`).join("")}</div></div>
+      <div class="tile"><div class="k">⏱️ Accesa da</div>${(() => { const r = D.runtime || {}, now = Date.now() / 1000;
+        const tot = `oggi ${fmtDur(r.todayS || 0)} di lavoro in tutto`;
+        if (!r.onSince) return `<div class="v" style="font-size:22px">Spenta</div><div class="s">${tot}</div>`;
+        return `<div class="v num">${r.onSinceExact ? "" : "<small>oltre </small>"}${fmtDur(now - r.onSince)}</div><div class="s">${r.onSinceExact ? fmtWhen(r.onSince) : "da prima che l'app iniziasse a registrare"} · ${tot}</div>`; })()}</div>
+      <div class="tile"><div class="k">🏠 Stanza</div><div class="v num">${nf(n.t5, 1)}<small> °C</small></div><div class="s">sonda ambiente</div></div>
+      <div class="tile"><div class="k">🌡️ Termostato</div>${n.thermo == null ? `<div class="v" style="font-size:22px">In verifica</div><div class="s">l'app sta imparando a leggerlo</div>` : `<div class="v">${n.thermo ? "Chiede calore" : "Soddisfatto"}</div>`}</div>
+      <div class="tile"><div class="k">🪵 Pellet</div>${D.pelletRate != null ? `<div class="v num">${nf(D.pelletRate, 1)}<small> kg/ora</small></div><div class="s">media delle ultime ore</div>` : `<div class="v" style="font-size:22px">Sto misurando</div><div class="s">serve almeno un'ora di dati</div>`}</div>
+      <div class="tile"><div class="k">🧹 Cassetto cenere</div>${ashPct() == null ? `<div class="v" style="font-size:22px">Da tarare</div><div class="s">vai in Impostazioni</div>` : `<div class="v num">${Math.round(ashPct())}<small> %</small></div><div class="gauge"><i style="width:${ashPct()}%;background:var(${ashPct() >= 85 ? "--warning" : "--good"})"></i></div>`}</div>
+    </div>
+    <details class="tech"><summary>Dettagli tecnici</summary><div class="techgrid">
+      <div><span>Aggiornato</span>${n.t ? fmtTs(n.t) : "—"}</div>
+      <div><span>Codice stato</span>${n.status ?? "—"}</div>
+      <div><span>Pannello</span>${esc(n.display ?? "—")}</div>
+      <div><span>Acqua T01 / T02</span>${nf(n.t1, 1)} / ${nf(n.t2, 1)} °C</div>
+      <div><span>Fumi T03</span>${nf(n.t3)} °C</div>
+      <div><span>Tiraggio deltaP</span>${nf(n.dp)} (obiettivo ${n.dp_target ?? "—"} ±${n.dp_tol}%)</div>
+      <div><span>Ventola fumi</span>${nf(n.rpm)} giri/min</div>
+      <div><span>Coclea</span>${nf(n.feeder_s, 1)} s</div>
+      <div><span>Contatore pellet</span>${nf(n.pellet)}</div>
+      <div><span>Ingressi 0x203C</span>${esc(n.io ?? "—")}</div>
+    </div></details>`;
+  const c = $("#clearSim"); if (c) c.onclick = () => { preview = null; renderAll(); };
+  const u = $("#unblock"); if (u) u.onclick = () => ask("Hai controllato?", "✔", "Conferma solo se hai svuotato il braciere o il cassetto e la caldaia è a posto. Il riavvio automatico tornerà attivo.", async () => { for (const k of v.unblock) await api("/api/unblock", { key: k }); load(); });
+}
+
+/* ---------- ANDAMENTO ---------- */
+const CHARTS = [
+  { title: "Temperatura dell'acqua", sub: "°C · la linea tratteggiata è l'obiettivo", unit: "°C", dec: 1, target: () => D.now.setT, targetLabel: "obiettivo", series: [{ k: "t1", name: "Acqua", c: "--series-1" }] },
+  { title: "Temperatura dei fumi", sub: "°C · quando scende di colpo la fiamma si è abbassata", unit: "°C", dec: 0, series: [{ k: "t3", name: "Fumi", c: "--series-1" }] },
+  { title: "Regolarità della fiamma", sub: "tiraggio · dentro la fascia azzurra = regolare", unit: "", dec: 0, band: () => D.now.dp_target ? [D.now.dp_target * .85, D.now.dp_target * 1.15] : null, series: [{ k: "dp", name: "Tiraggio", c: "--series-1" }] },
+  { title: "Temperatura della stanza", sub: "°C", unit: "°C", dec: 1, series: [{ k: "t5", name: "Stanza", c: "--series-1" }] },
+];
+let rangeH = 3, viewMode = "chart";
+$("#range").onclick = e => { if (e.target.dataset.h == null) return; rangeH = +e.target.dataset.h; segOn("#range", e.target); renderHistory(); };
+$("#viewmode").onclick = e => { if (!e.target.dataset.m) return; viewMode = e.target.dataset.m; segOn("#viewmode", e.target); renderHistory(); };
+async function renderHistory(quiet) {
+  try { await loadHistory(); } catch (e) { return; }
+  const pts = D.series;
+  $("#histCharts").classList.toggle("hidden", viewMode !== "chart");
+  $("#histTable").classList.toggle("hidden", viewMode !== "table");
+  if (pts.length < 2) { $("#histCharts").innerHTML = `<div class="card"><p class="muted">Non ci sono ancora abbastanza dati per questo periodo.</p></div>`; $("#histTable").innerHTML = ""; return; }
+  if (viewMode === "table") return renderHistTable(pts);
+  const box = $("#histCharts"); box.innerHTML = "";
+  const strip = document.createElement("div"); strip.className = "card"; strip.style.gridColumn = "1 / -1";
+  strip.innerHTML = `<h3>Com'è andata</h3><div class="sub">ogni tratto è un periodo: acceso, pulizia del braciere, fiamma irregolare, spento</div>`;
+  const s = document.createElement("div"); s.className = "strip";
+  const warnT = D.events.filter(e => e.sev === "warning").map(e => e.t);
+  const segs = [];
+  const step = pts[1].t - pts[0].t;
+  pts.forEach(p => {
+    const irr = warnT.some(t => Math.abs(t - p.t) < 90);
+    const key = p.status > 200 ? "alarm" : p.status === 0 || p.status === 1 ? "off" : p.status === 11 ? "clean" : irr ? "irr" : p.status === 6 ? "ok" : "other";
+    const last = segs[segs.length - 1];
+    if (last && last.key === key && p.t - last.end < 4 * step) last.end = p.t + step; else segs.push({ key, start: p.t, end: p.t + step, pwr: p.pwr });
+  });
+  const COL = { ok: ["--good", "Accesa, regolare"], irr: ["--warning", "Fiamma irregolare"], clean: ["--series-1", "Pulizia braciere"], off: ["--line", "Spenta"], alarm: ["--critical", "Allarme"], other: ["--text-2", "Accensione / spegnimento"] };
+  s.innerHTML = segs.map(g => `<div title="${fmtT(g.start)}–${fmtT(g.end)} · ${COL[g.key][1]} · potenza ${g.pwr ?? "—"}" style="flex:${g.end - g.start};background:var(${COL[g.key][0]})"></div>`).join("");
+  strip.appendChild(s);
+  const used = [...new Set(segs.map(g => g.key))];
+  strip.insertAdjacentHTML("beforeend", `<div class="legend">${used.map(k => `<span><i class="area" style="background:var(${COL[k][0]})"></i>${COL[k][1]}</span>`).join("")}${D.events.filter(e => e.kind === "power" && e.t >= pts[0].t).map(e => `<span>${fmtT(e.t)}: ${esc(e.title.toLowerCase())}</span>`).join("")}</div>`);
+  box.appendChild(strip);
+  CHARTS.forEach(cfg => box.appendChild(lineChart(cfg, pts)));
+}
+function lineChart(cfg, pts) {
+  const card = document.createElement("div"); card.className = "card";
+  card.innerHTML = `<h3>${cfg.title}</h3><div class="sub">${cfg.sub}</div><div class="chart"><svg></svg><div class="tip hidden"></div></div>`;
+  const svg = card.querySelector("svg"), tip = card.querySelector(".tip"), wrap = card.querySelector(".chart");
+  const draw = () => {
+    const W = wrap.clientWidth || 500, H = svg.clientHeight || 190, m = { l: 40, r: 10, t: 10, b: 22 };
+    const vals = []; cfg.series.forEach(s => pts.forEach(p => p[s.k] != null && vals.push(p[s.k])));
+    const band = cfg.band && cfg.band(), target = cfg.target && cfg.target();
+    if (band) vals.push(...band); if (target) vals.push(target);
+    if (!vals.length) return;
+    let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * .08 || 1; lo -= pad; hi += pad;
+    const ticks = niceTicks(lo, hi, 4); lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    const X = t => m.l + (t - t0) / (t1 - t0 || 1) * (W - m.l - m.r), Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+    let g = "";
+    ticks.forEach(v => g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`);
+    const st = [600, 900, 1800, 3600, 7200, 10800, 21600].find(s => (t1 - t0) / s <= 6) || 21600;
+    for (let t = Math.ceil(t0 / st) * st; t <= t1; t += st) g += `<text x="${X(t)}" y="${H - 4}" text-anchor="middle">${fmtT(t)}</text>`;
+    if (band) g += `<rect x="${m.l}" width="${W - m.l - m.r}" y="${Y(band[1])}" height="${Y(band[0]) - Y(band[1])}" fill="var(--band)"/>`;
+    if (target) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="var(--text-2)" stroke-dasharray="4 4"/><text x="${W - m.r}" y="${Y(target) - 5}" text-anchor="end">${cfg.targetLabel} ${target}</text>`;
+    const gapMax = Math.max(180, 4 * ((t1 - t0) / pts.length));
+    cfg.series.forEach(s => {
+      let d = "", prev = null;
+      pts.forEach(p => { if (p[s.k] == null) return; d += (prev && p.t - prev.t <= gapMax ? "L" : "M") + X(p.t).toFixed(1) + " " + Y(p[s.k]).toFixed(1); prev = p; });
+      g += `<path d="${d}" fill="none" stroke="var(${s.c})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    });
+    g += `<line class="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-2)" visibility="hidden"/>`;
+    cfg.series.forEach((s, i) => g += `<circle class="hp${i}" r="4.5" fill="var(${s.c})" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`);
+    g += `<rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/>`;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+    const hit = svg.querySelector(".hit"), xh = svg.querySelector(".xh");
+    const move = ev => {
+      const r = svg.getBoundingClientRect(), x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+      const t = t0 + (x - m.l) / (W - m.l - m.r) * (t1 - t0);
+      let best = pts[0]; for (const p of pts) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+      xh.setAttribute("x1", X(best.t)); xh.setAttribute("x2", X(best.t)); xh.setAttribute("visibility", "visible");
+      cfg.series.forEach((s, i) => { const c = svg.querySelector(".hp" + i); if (best[s.k] == null) return c.setAttribute("visibility", "hidden"); c.setAttribute("cx", X(best.t)); c.setAttribute("cy", Y(best[s.k])); c.setAttribute("visibility", "visible"); });
+      tip.innerHTML = `<b>${fmtT(best.t)} · ${best.status === 6 ? "potenza " + best.pwr : stateName(best.status).toLowerCase()}</b>` + cfg.series.map(s => `<div class="row"><span class="dot" style="background:var(${s.c})"></span>${s.name} <span class="num">${nf(best[s.k], cfg.dec)} ${cfg.unit}</span></div>`).join("");
+      tip.classList.remove("hidden");
+      tip.style.left = (X(best.t) + 12 + tip.offsetWidth > W ? X(best.t) - tip.offsetWidth - 12 : X(best.t) + 12) + "px"; tip.style.top = "4px";
+    };
+    const leave = () => { tip.classList.add("hidden"); xh.setAttribute("visibility", "hidden"); svg.querySelectorAll("circle").forEach(c => c.setAttribute("visibility", "hidden")); };
+    hit.addEventListener("mousemove", move); hit.addEventListener("touchmove", move, { passive: true }); hit.addEventListener("mouseleave", leave); hit.addEventListener("touchend", leave);
+  };
+  requestAnimationFrame(draw); new ResizeObserver(() => requestAnimationFrame(draw)).observe(wrap);
+  return card;
+}
+function niceTicks(lo, hi, n) {
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(x => x * mag).find(x => x >= raw);
+  const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6)); return out;
+}
+function renderHistTable(pts) {
+  $("#histTable").innerHTML = `<table><thead><tr><th>Ora</th><th>Stato</th><th class="r">Potenza</th><th class="r">Acqua °C</th><th class="r">Fumi °C</th><th class="r">Stanza °C</th><th class="r">Tiraggio</th></tr></thead><tbody>${pts.slice().reverse().map(p => `<tr><td class="num">${fmtTs(p.t)}</td><td>${stateName(p.status)}</td><td class="r num">${p.pwr ?? "—"}</td><td class="r num">${nf(p.t1, 1)}</td><td class="r num">${nf(p.t3)}</td><td class="r num">${nf(p.t5, 1)}</td><td class="r num">${nf(p.dp)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+/* ---------- AVVISI ---------- */
+const SEVNAME = { critical: "Allarme", warning: "Da controllare", info: "Informazione" };
+const ICON = { dp: "🔥", t3drop: "🔥", status: "🔥", power: "⚙️", gap: "📶", offline: "📶", online: "📶", alarm: "🚨", flame: "🪣", off: "⏸️", power_cut: "⚡", restart: "🔁", restart_block: "⛔", ash: "🧹" };
+$("#avTab").onclick = e => { const t = e.target.dataset.t; if (!t) return; segOn("#avTab", e.target); $("#avOggi").classList.toggle("hidden", t !== "oggi"); $("#avGuida").classList.toggle("hidden", t !== "guida"); };
+function renderAvvisi() {
+  const day = Date.now() / 1000 - 86400;
+  const crit = D.events.filter(e => e.sev === "critical" && e.t > day);
+  const badge = $("#badge"); badge.textContent = crit.length || ""; badge.classList.toggle("hidden", !crit.length);
+  const groups = {};
+  D.events.filter(e => e.t > day).forEach(e => { (groups[e.title] = groups[e.title] || []).push(e); });
+  const drops = D.events.filter(e => e.kind === "t3drop" && e.t > day).length;
+  $("#avOggi").innerHTML = `
+    ${Object.keys(groups).length ? `<h2 style="margin-top:0">Ultime 24 ore</h2><div class="group-sum">${Object.entries(groups).map(([k, v]) => `<div><span>${ICON[v[0].kind] || "•"} ${esc(k)}</span><b class="num">${v.length} ${v.length === 1 ? "volta" : "volte"}</b></div>`).join("")}</div>` : `<p class="muted">Nelle ultime 24 ore non è successo niente di particolare.</p>`}
+    ${crit.length ? "" : `<p class="muted">Nessun allarme nelle ultime 24 ore.${drops ? ` La fiamma però si è abbassata ${drops} volte: alla prossima pulizia controlla bene il braciere.` : ""}</p>`}
+    <h2>Elenco (ultimi 7 giorni)</h2>
+    <div class="evlist">${D.events.slice().reverse().slice(0, 200).map(e => `
+      <div class="ev ${e.sev}"><div class="ico" aria-hidden="true">${ICON[e.kind] || "•"}</div><div>
+        <div class="t">${esc(e.title)}</div><div class="d">${esc(e.detail)}</div>
+        <div class="meta"><span class="sev ${e.sev}">${SEVNAME[e.sev]}</span><span class="num">${fmtDay(e.t)}</span>${e.tech ? `<span>${esc(e.tech)}</span>` : ""}</div>
+      </div></div>`).join("") || `<p class="muted">Ancora nessun evento.</p>`}</div>`;
+  $("#avGuida").innerHTML = `<p class="muted" style="margin-top:0">Cosa vuol dire ogni allarme e cosa fare. Se un allarme compare, lo trovi anche nella pagina «Adesso». «Anteprima» mostra come appare, senza toccare la caldaia.</p>
+    <div class="evlist">${ALARMS.map((a, i) => alarmCard(a, i)).join("")}</div>`;
+  document.querySelectorAll("[data-sim]").forEach(b => b.onclick = () => { preview = ALARMS[+b.dataset.sim]; renderAll(); document.querySelector('#nav button[data-v="casa"]').click(); });
+}
+function alarmCard(a, i) {
+  return `<div class="ev ${a.sev}"><div class="ico" aria-hidden="true">${a.icon}</div><div>
+    <div class="t">${esc(a.title)}</div><div class="d">${esc(a.what)}</div>
+    ${a.detect ? `<div class="d" style="margin-top:6px;font-size:14px">🔎 Come lo riconosce l'app: ${esc(a.detect)}</div>` : ""}<div style="margin-top:8px;font-weight:600;font-size:15px">Cosa fare</div><ol>${a.todo.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+    <div class="meta"><span class="sev ${a.sev}">${SEVNAME[a.sev]}</span>${a.display !== "—" ? `<span>sul pannello: ${a.display}</span>` : ""}${a.verified ? "" : `<span class="tag" title="Significato preso dai manuali Palazzetti, non ancora visto su questa caldaia">da verificare</span>`}
+    <button class="btn" data-sim="${i}" style="padding:4px 10px;font-size:13px">Anteprima</button></div>
+  </div></div>`;
+}
+
+/* ---------- IMPOSTAZIONI ---------- */
+let tDraft = null, paramsEditable = false, busy = false;
+const isOn = () => D.now.status != null && D.now.status !== 0 && D.now.status !== 1 && D.now.status < 200;
+async function send(body, okMsg) {
+  if (busy) return; busy = true;
+  toast("Invio alla caldaia…", 2500);
+  try {
+    const r = await api("/api/cmd", body);
+    toast(r.ok ? okMsg : (r.info || "Non riuscito"), 4500);
+    await load();
+    return r;
+  } catch (e) { toast("Errore: " + e.message, 4500); }
+  finally { busy = false; }
+}
+function renderSettings() {
+  const o = D.opts;
+  $("#onoffState").innerHTML = isOn() ? `<span class="dot" style="background:var(--good)"></span>Accesa` : D.now.status > 200 ? `<span class="dot" style="background:var(--critical)"></span>In allarme` : `<span class="dot" style="background:var(--text-2)"></span>Spenta`;
+  const ob = $("#onoffBtn"); ob.textContent = isOn() ? "Spegni" : "Accendi"; ob.className = "btn big " + (isOn() ? "danger" : "go");
+  ob.onclick = () => isOn()
+    ? ask("Spegnere la caldaia?", "Spegni", "La fiamma si spegne e la caldaia fa il ciclo di raffreddamento. Il riavvio automatico non la riaccende.", () => send({ what: "onoff", value: 0 }, "Spegnimento confermato dalla caldaia"))
+    : ask("Accendere la caldaia?", "Accendi", (Object.keys(D.blocks || {}).length ? "Attenzione: " + Object.values(D.blocks).map(b => b.text).join(" ") + " " : "") + "Il braciere deve essere vuoto e pulito.", () => send({ what: "onoff", value: 1, force: true }, "Accensione confermata dalla caldaia"));
+  $("#pwBtns").innerHTML = [1, 2, 3, 4, 5].map(n => `<button data-p="${n}" class="${n === D.now.pwr ? "on" : ""}">${n}</button>`).join("");
+  $("#pwBtns").onclick = e => {
+    const n = +e.target.dataset.p; if (!n || n === D.now.pwr) return;
+    ask("Cambiare la potenza?", `${D.now.pwr} → ${n}`, "", () => send({ what: "power", value: n }, `Potenza ${n} confermata dalla caldaia`));
+  };
+  if (tDraft == null || $("#tSave").classList.contains("hidden")) tDraft = D.now.setT;   // non cancella una modifica in corso
+  showT();
+  document.querySelectorAll("[data-opt]").forEach(c => { c.checked = !!o[c.dataset.opt]; c.onchange = () => saveOpt({ [c.dataset.opt]: c.checked }); });
+  $("#triesVal").textContent = o.tries;
+  document.querySelectorAll("[data-tries]").forEach(b => b.onclick = () => saveOpt({ tries: Math.max(1, Math.min(5, o.tries + +b.dataset.tries)) }));
+  if (document.activeElement !== $("#mail")) $("#mail").value = o.mail || "";
+  $("#mail").onchange = () => saveOpt({ mail: $("#mail").value.trim() }, "Indirizzo salvato");
+  $("#mailNote").classList.toggle("hidden", !!D.mailReady);
+  $("#mailTest").onclick = async () => { const r = await api("/api/testmail", {}); toast(r.ok ? "Email inviata: controlla la posta" : r.info, 5000); };
+  renderAsh(); if (!document.querySelector("#pTable input:focus")) renderParamTable(); renderAudit();
+}
+async function saveOpt(obj, msg = "Salvato") { const r = await api("/api/options", obj); toast(r.ok ? msg : r.info); load(); }
+function showT() { $("#tVal").textContent = (tDraft ?? "—") + " °C"; $("#tSave").classList.toggle("hidden", tDraft === D.now.setT); }
+$("#tMinus").onclick = () => { tDraft = Math.max(60, tDraft - 1); showT(); };
+$("#tPlus").onclick = () => { tDraft = Math.min(85, tDraft + 1); showT(); };
+$("#tSave").onclick = () => ask("Cambiare la temperatura dell'acqua?", `${D.now.setT} °C → ${tDraft} °C`, "", async () => { const v = tDraft; await send({ what: "setp", value: v }, `Temperatura ${v} °C confermata dalla caldaia`); tDraft = D.now.setT; showT(); });
+
+/* cassetto cenere: si stima dai kg di pellet bruciati; la capienza si impara premendo "È pieno adesso" */
+const ashPct = () => D.ash.cap && D.ash.kg != null ? Math.min(100, D.ash.kg / D.ash.cap * 100) : null;
+function renderAsh() {
+  const p = ashPct(), kg = D.ash.kg, cap = D.ash.cap;
+  const col = p == null ? "--text-2" : p >= 100 ? "--critical" : p >= 85 ? "--warning" : "--good";
+  const rate = D.pelletRate || 2.3;
+  $("#ashBox").innerHTML = p == null
+    ? `<p class="muted" style="margin:6px 0 0">Non ancora tarato. Da quando l'app conta, la caldaia ha bruciato circa <b class="num">${nf(kg, 0)} kg</b> di pellet.
+       Svuota il cassetto e premi «L'ho svuotato». Quando un giorno lo trovi pieno, premi «È pieno adesso»: da quel momento so quanta cenere ci sta e ti avviso prima che si riempia.</p>`
+    : `<div class="ash-bar" role="img" aria-label="Cassetto pieno al ${Math.round(p)}%"><i style="width:${p}%;background:var(${col})"></i></div>
+       <div style="display:flex;justify-content:space-between;font-size:14px" class="muted num"><span>pieno al <b style="color:var(--text)">${Math.round(p)}%</b></span><span>${nf(kg, 0)} di ${nf(cap, 0)} kg di pellet</span></div>
+       <p class="muted" style="margin:8px 0 0;font-size:14px">${p >= 100 ? "⛔ Pieno: la caldaia non viene riaccesa in automatico finché non lo svuoti." : p >= 85 ? "⚠️ Quasi pieno: svuotalo presto." : `Ancora circa ${nf((cap - kg) / rate / 24, 0)} giorni se la caldaia va sempre.`}</p>`;
+  $("#ashBox").insertAdjacentHTML("beforeend", `<div class="ash-btns"><button class="btn primary" id="ashEmpty">L'ho svuotato</button><button class="btn" id="ashFullBtn">È pieno adesso</button></div>`);
+  $("#ashEmpty").onclick = () => ask("Hai svuotato il cassetto cenere?", "0 kg", "Il conteggio riparte da zero.", async () => { await api("/api/ash", { action: "empty" }); toast("Cassetto azzerato"); load(); });
+  $("#ashFullBtn").onclick = () => ask("Il cassetto è pieno adesso?", `capienza ≈ ${nf(kg, 0)} kg di pellet`, "Userò questo valore per avvisarti quando sarà quasi pieno (all'85%). Poi svuotalo e premi «L'ho svuotato».", async () => { const r = await api("/api/ash", { action: "full" }); toast(r.ok ? "Capienza salvata" : "Non ancora abbastanza dati"); load(); });
+}
+
+/* parametri tecnici: modificabili solo dopo l'avviso */
+$("#editParams").onchange = e => {
+  if (!e.target.checked) { paramsEditable = false; return renderParamTable(); }
+  e.target.checked = false;
+  ask("Modificare i parametri tecnici?", "⚠️", "Questi valori regolano aria, pellet, tempi di accensione e sicurezze. Un valore sbagliato può far funzionare male la caldaia, sporcarla di più o mandarla in allarme. Cambia un parametro alla volta: il valore di prima resta nel registro delle modifiche. La caldaia rifiuta da sola i valori fuori dai suoi limiti.",
+    () => { paramsEditable = true; $("#editParams").checked = true; renderParamTable(); }, "Ho capito, abilita");
+};
+$("#reloadParams").onclick = async () => { toast("Lettura dei parametri… (circa un minuto)", 4000); const r = await api("/api/readparams", {}); toast(`Letti ${r.n} parametri`); load(); };
+function renderParamTable() {
+  const rows = D.params.filter(p => p.name || paramsEditable);
+  $("#pTable").innerHTML = !D.params.length ? `<tbody><tr><td class="muted">Parametri non ancora letti: premi «Rileggi dalla caldaia».</td></tr></tbody>` :
+    `<thead><tr><th>PAR</th><th>Descrizione</th><th class="r">Valore</th><th class="r">Fabbrica</th><th class="r">Tabella git</th></tr></thead><tbody>` +
+    rows.map(p => `<tr><td class="num">${p.n}</td><td class="wrap">${esc(p.name)}</td><td class="r num">${paramsEditable ? `<input type="number" data-par="${p.n}" value="${p.value}" min="0" max="255">` : `<b>${p.value}</b>`}${p.dc15_after != null && p.dc15_after !== p.value ? ` <span class="tag">diverso</span>` : ""}</td><td class="r num">${p.dc15_before ?? ""}</td><td class="r num">${p.dc15_after ?? ""}</td></tr>`).join("") + `</tbody>`;
+  document.querySelectorAll("[data-par]").forEach(inp => inp.onchange = () => {
+    const p = D.params.find(x => x.n === +inp.dataset.par), v = +inp.value;
+    if (!(v >= 0 && v <= 255) || v === p.value) { inp.value = p.value; return; }
+    ask(`Cambiare PAR${p.n}?`, `${p.value} → ${v}`, `${p.name || "Parametro"} · registro ${p.addr}.`, async () => { await send({ what: "param", n: p.n, value: v }, `PAR${p.n} = ${v} confermato dalla caldaia`); renderParamTable(); }, "Conferma", () => { inp.value = p.value; });
+  });
+}
+function renderAudit() {
+  $("#audit").innerHTML = `<thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th><th class="r">Da</th><th class="r">A</th><th>Esito</th></tr></thead><tbody>` +
+    (D.audit.length ? D.audit.map(a => `<tr><td class="num">${fmtDay(a.t)}</td><td>${esc(a.user)}</td><td class="wrap">${esc(a.what)}</td><td class="r num">${esc(a.old)}</td><td class="r num">${esc(a.new)}</td><td>${a.result === "OK" ? "✅" : "❌ " + esc(a.result)}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="muted">Nessuna modifica.</td></tr>`) + `</tbody>`;
+}
+let onYes = null, onNo = null;
+function ask(title, change, note, fn, yesLabel = "Conferma", noFn = null) {
+  $("#cTitle").textContent = title; $("#cChange").textContent = change;
+  $("#cNote").textContent = note || "";
+  $("#cYes").textContent = yesLabel; onYes = fn; onNo = noFn; $("#confirm").showModal();
+}
+$("#cNo").onclick = () => { $("#confirm").close(); onNo && onNo(); };
+$("#cYes").onclick = () => { $("#confirm").close(); onYes && onYes(); };
+showApp().catch(() => {});

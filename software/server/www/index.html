@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#191919">
+<title>La mia caldaia</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f4f2; --surface: #ffffff; --surface-2: #f7f7f5; --line: #e3e3df;
+  --text: #191919; --text-2: #666666; --grid: #ececea;
+  --series-1: #257de0; --series-2: #f47230; --band: rgba(37,125,224,.10);
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --good-bg: #e9f7ec; --warning-bg: #fff6e0; --critical-bg: #fdecec;
+  --accent: #191919; --accent-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --surface-2: #202020; --line: #2e2e2e;
+    --text: #efefef; --text-2: #9c9c9c; --grid: #262626;
+    --series-1: #338ced; --series-2: #e76624; --band: rgba(51,140,237,.16);
+    --good-bg: #13261a; --warning-bg: #2a2310; --critical-bg: #2c1515;
+    --accent: #efefef; --accent-text: #191919;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+button, input { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-2); }
+
+/* login */
+#login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.login-box { width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+.login-box h1 { font-size: 22px; margin: 0 0 4px; }
+.login-box p { margin: 0 0 18px; color: var(--text-2); font-size: 14px; }
+label { display: block; font-size: 14px; color: var(--text-2); margin: 12px 0 4px; }
+input[type=text], input[type=password] { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 16px; cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.login-box .btn.primary { width: 100%; margin-top: 20px; padding: 12px; }
+.err { color: var(--critical); font-size: 14px; min-height: 20px; margin-top: 10px; }
+.demo-note { font-size: 12px; color: var(--text-2); margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+
+/* shell */
+header { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.bar h1 { font-size: 17px; margin: 0; flex: 1; }
+main { max-width: 980px; margin: 0 auto; padding: 16px 16px 96px; }
+nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; max-width: 160px; border: 0; background: none; padding: 8px 4px 10px; color: var(--text-2); cursor: pointer; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+nav button .ni { font-size: 22px; line-height: 1.1; }
+nav button.on { color: var(--text); font-weight: 600; }
+nav .badge { position: absolute; top: 4px; left: calc(50% + 8px); background: var(--critical); color: #fff; font-size: 11px; border-radius: 99px; padding: 0 6px; font-weight: 700; }
+@media (min-width: 760px) {
+  nav { position: sticky; top: 53px; border-top: 0; border-bottom: 1px solid var(--line); }
+  nav button { flex-direction: row; gap: 8px; font-size: 15px; padding: 12px; }
+  nav button .ni { font-size: 18px; }
+  nav .badge { position: static; }
+  main { padding-bottom: 40px; }
+}
+.demo-banner { font-size: 13px; color: var(--text-2); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; }
+h2 { font-size: 17px; margin: 26px 0 10px; }
+
+/* home */
+.hero { border-radius: 18px; padding: 20px; display: flex; gap: 16px; align-items: flex-start; border: 1px solid var(--line); }
+.hero.good { background: var(--good-bg); } .hero.warning { background: var(--warning-bg); } .hero.critical { background: var(--critical-bg); }
+.hero .big { font-size: 40px; line-height: 1; }
+.hero h2 { margin: 0 0 4px; font-size: 22px; }
+.hero p { margin: 0; }
+.hero ol { margin: 10px 0 0; padding-left: 20px; }
+.hero .btn { margin-top: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin-top: 14px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.tile .k { font-size: 14px; color: var(--text-2); }
+.tile .v { font-size: 34px; font-weight: 650; line-height: 1.2; margin-top: 4px; }
+.tile .v small { font-size: 17px; font-weight: 500; color: var(--text-2); }
+.tile .s { font-size: 14px; color: var(--text-2); margin-top: 4px; }
+.gauge { height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); margin-top: 10px; position: relative; overflow: hidden; }
+.gauge i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--series-1); }
+.dots5 { display: flex; gap: 5px; margin-top: 10px; }
+.dots5 span { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); }
+.dots5 span.on { background: var(--series-1); border-color: var(--series-1); }
+details.tech { margin-top: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px 16px; }
+details.tech summary { cursor: pointer; padding: 10px 0; color: var(--text-2); }
+.techgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; padding: 4px 0 14px; font-size: 14px; }
+.techgrid div span { display: block; color: var(--text-2); font-size: 12px; }
+
+/* charts */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 8px 14px; cursor: pointer; color: var(--text-2); }
+.seg button.on { background: var(--accent); color: var(--accent-text); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 10px; min-width: 0; }
+.card h3 { font-size: 16px; margin: 0; }
+.card .sub { font-size: 13px; color: var(--text-2); margin: 2px 0 6px; }
+.legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-2); margin-bottom: 4px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.legend i.area { height: 10px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 190px; overflow: visible; }
+.chart text { fill: var(--text-2); font-size: 11px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; z-index: 2; }
+.tip b { display: block; margin-bottom: 2px; }
+.tip .row { display: flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.strip { display: flex; height: 16px; border-radius: 5px; overflow: hidden; margin: 4px 0 6px; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--text-2); font-weight: 500; background: var(--surface-2); }
+td.r, th.r { text-align: right; }
+tr:last-child td { border-bottom: 0; }
+
+/* avvisi */
+.evlist { display: grid; gap: 10px; }
+.ev { display: grid; grid-template-columns: 40px 1fr; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.ev .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; }
+.ev.warning .ico { background: var(--warning-bg); } .ev.critical .ico { background: var(--critical-bg); } .ev.info .ico { background: var(--surface-2); }
+.ev .t { font-weight: 650; }
+.ev .d { font-size: 15px; color: var(--text-2); }
+.ev .meta { font-size: 13px; color: var(--text-2); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ev ol { margin: 8px 0 0; padding-left: 20px; font-size: 15px; }
+.sev { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; }
+.sev.critical { background: var(--critical); color: #fff; } .sev.warning { background: var(--warning); color: #191919; } .sev.info { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--line); }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px dashed var(--text-2); color: var(--text-2); }
+.group-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; }
+.group-sum div { display: flex; justify-content: space-between; gap: 10px; }
+
+/* impostazioni */
+.set-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 12px; }
+.set-card h3 { margin: 0; font-size: 18px; }
+.set-card p { margin: 4px 0 0; color: var(--text-2); font-size: 15px; }
+.pw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
+.pw button { padding: 14px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; font-size: 20px; font-weight: 650; }
+.pw button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.pw-labels { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); margin-top: 6px; }
+.stepper { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.stepper button { width: 54px; height: 54px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 26px; cursor: pointer; }
+.stepper .val { font-size: 38px; font-weight: 650; min-width: 110px; text-align: center; }
+.info-box { font-size: 15px; border-left: 4px solid var(--warning); padding: 8px 12px; background: var(--surface-2); border-radius: 6px; margin-top: 12px; }
+td.wrap { white-space: normal; min-width: 180px; }
+dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); padding: 24px; max-width: 420px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h3 { margin: 0 0 10px; font-size: 20px; }
+dialog .change { font-size: 28px; font-weight: 650; text-align: center; margin: 14px 0; }
+dialog .actions { display: flex; gap: 10px; margin-top: 18px; }
+dialog .actions .btn { flex: 1; padding: 12px; }
+.set-card.center { text-align: center; }
+.set-card.center .stepper, .set-card.center .pw { justify-content: center; margin-left: auto; margin-right: auto; max-width: 420px; }
+.onoff { font-size: 20px; font-weight: 650; margin: 10px 0 14px; display: flex; gap: 8px; justify-content: center; align-items: center; }
+.btn.big { padding: 14px 40px; font-size: 18px; border-radius: 14px; font-weight: 600; }
+.btn.danger { background: var(--critical); border-color: var(--critical); color: #fff; }
+.btn.go { background: var(--good); border-color: var(--good); color: #fff; }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.opt:last-of-type { border-bottom: 0; }
+.opt .muted { font-size: 14px; }
+.sw { position: relative; display: inline-block; width: 52px; height: 30px; flex: none; margin: 0; }
+.sw input { opacity: 0; width: 0; height: 0; }
+.sw span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; cursor: pointer; transition: .15s; }
+.sw span::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.sw input:checked + span { background: var(--good); }
+.sw input:checked + span::before { transform: translateX(22px); }
+.mini-step { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.mini-step button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 18px; cursor: pointer; }
+.mini-step span { font-size: 20px; font-weight: 650; min-width: 24px; text-align: center; }
+.rules { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: 15px; }
+.rules ul { margin: 0; padding-left: 20px; }
+.ash-bar { height: 22px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; margin: 12px 0 6px; }
+.ash-bar i { display: block; height: 100%; border-radius: 11px; }
+.ash-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+input[type=email] { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); margin-bottom: 6px; }
+td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+.toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--accent); color: var(--accent-text); padding: 10px 18px; border-radius: 99px; font-size: 15px; z-index: 20; }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="login-box" id="loginForm">
+    <h1>La mia caldaia</h1>
+    <p>Palazzetti DC15</p>
+    <label for="u">Nome utente</label>
+    <input type="text" id="u" autocomplete="username" autocapitalize="none" required>
+    <label for="p">Password</label>
+    <input type="password" id="p" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Entra</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="bar">
+      <h1>🔥 La mia caldaia</h1>
+      <button class="btn" id="logout">Esci</button>
+    </div>
+  </header>
+  <nav id="nav">
+    <button data-v="casa" class="on"><span class="ni">🏠</span>Adesso</button>
+    <button data-v="andamento"><span class="ni">📈</span>Andamento</button>
+    <button data-v="avvisi"><span class="ni">🔔</span>Avvisi<span class="badge hidden" id="badge"></span></button>
+    <button data-v="impostazioni"><span class="ni">⚙️</span>Impostazioni</button>
+  </nav>
+  <main>
+    <div class="demo-banner hidden" id="offline"></div>
+
+    <section id="v-casa"></section>
+
+    <section id="v-andamento" class="hidden">
+      <div class="toolbar">
+        <div class="seg" id="range"><button data-h="1">Ultima ora</button><button data-h="3" class="on">3 ore</button><button data-h="0">Oggi</button><button data-h="24">24 ore</button></div>
+        <div class="seg" id="viewmode"><button data-m="chart" class="on">Grafici</button><button data-m="table">Tabella</button></div>
+      </div>
+      <div id="histCharts" class="charts"></div>
+      <div id="histTable" class="tablewrap hidden"></div>
+    </section>
+
+    <section id="v-avvisi" class="hidden">
+      <div class="toolbar">
+        <div class="seg" id="avTab"><button data-t="oggi" class="on">Cosa è successo</button><button data-t="guida">Guida agli allarmi</button></div>
+      </div>
+      <div id="avOggi"></div>
+      <div id="avGuida" class="hidden"></div>
+    </section>
+
+    <section id="v-impostazioni" class="hidden">
+      <div class="set-card center">
+        <h3>Caldaia</h3>
+        <div class="onoff" id="onoffState"></div>
+        <button class="btn big" id="onoffBtn"></button>
+      </div>
+      <div class="set-card center">
+        <h3>Potenza</h3>
+        <div class="pw" id="pwBtns"></div>
+      </div>
+      <div class="set-card center">
+        <h3>Temperatura dell'acqua</h3>
+        <div class="stepper"><button id="tMinus" aria-label="Diminuisci">−</button><div class="val num" id="tVal"></div><button id="tPlus" aria-label="Aumenta">+</button></div>
+        <button class="btn primary hidden" id="tSave" style="margin-top:12px">Salva</button>
+      </div>
+
+      <div class="set-card">
+        <h3>🧹 Cassetto cenere</h3>
+        <div id="ashBox"></div>
+      </div>
+
+      <div class="set-card">
+        <h3>🔁 Riavvio automatico</h3>
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="restartPower"><span></span></label><div><b>Dopo una mancanza di corrente</b><div class="muted">Se prima della mancanza di corrente era accesa, viene riaccesa da sola dopo 2 minuti.</div></div></div>
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="restartFlame"><span></span></label><div><b>Dopo uno spegnimento senza motivo</b><div class="muted">Per esempio fiamma che non si è accesa al primo tentativo. Funziona solo quando l'app saprà leggere il termostato <span class="tag">in verifica</span></div></div></div>
+        <div class="opt"><div style="width:52px"></div><div><b>Tentativi prima di arrendersi</b><div class="mini-step"><button data-tries="-1">−</button><span class="num" id="triesVal"></span><button data-tries="1">+</button></div></div></div>
+        <div class="rules">
+          <div style="font-weight:600;margin-bottom:4px">Non riaccende mai, e ti avvisa, se:</div>
+          <ul>
+            <li>il cassetto cenere è pieno;</li>
+            <li>la fiamma si è spenta mentre la coclea caricava pellet (il braciere è pieno: va svuotato a mano);</li>
+            <li>c'è un allarme vero della caldaia (sicurezza surriscaldamento, sportello, canna fumaria, sensori guasti);</li>
+            <li>il termostato non chiede calore;</li>
+            <li>ha già finito i tentativi.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="set-card">
+        <h3>✉️ Notifiche email</h3>
+        <label for="mail">Indirizzo</label>
+        <input type="email" id="mail" placeholder="nome@esempio.it">
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="nOff"><span></span></label><div><b>Spenta mentre il termostato chiede calore</b></div></div>
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="nAlarm"><span></span></label><div><b>Allarmi</b><div class="muted">Pellet esaurito, braciere pieno, errori della caldaia.</div></div></div>
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="nAsh"><span></span></label><div><b>Cassetto cenere quasi pieno</b></div></div>
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="nRestart"><span></span></label><div><b>Riavvio automatico eseguito</b></div></div>
+        <div class="opt"><label class="sw"><input type="checkbox" data-opt="nOffline"><span></span></label><div><b>Caldaia non raggiungibile</b><div class="muted">Nessun dato per più di 5 minuti.</div></div></div>
+        <button class="btn" id="mailTest" style="margin-top:10px">Invia email di prova</button>
+        <div class="muted hidden" id="mailNote" style="font-size:14px;margin-top:8px">Il server di posta non è ancora configurato: le email non partono.</div>
+      </div>
+
+      <details class="tech" id="techBox">
+        <summary>Parametri tecnici</summary>
+        <div class="toolbar" style="margin-top:4px"><label class="sw"><input type="checkbox" id="editParams"><span></span></label><span>Abilita modifiche</span><button class="btn" id="reloadParams" style="margin-left:auto">Rileggi dalla caldaia</button></div>
+        <div class="tablewrap" style="margin-bottom:14px"><table id="pTable"></table></div>
+      </details>
+      <details class="tech">
+        <summary>Registro delle modifiche</summary>
+        <div class="tablewrap" style="margin-bottom:14px"><table id="audit"></table></div>
+      </details>
+    </section>
+  </main>
+</div>
+
+<dialog id="confirm">
+  <h3 id="cTitle"></h3>
+  <div class="change num" id="cChange"></div>
+  <div class="muted" id="cNote" style="font-size:14px"></div>
+  <div class="actions"><button class="btn" id="cNo">Annulla</button><button class="btn primary" id="cYes">Conferma</button></div>
+</dialog>
+
+<script src="alarms.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
