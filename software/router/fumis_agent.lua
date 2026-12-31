@@ -29,8 +29,14 @@ local SEG = { [0x3f]="0",[0x06]="1",[0x5b]="2",[0x4f]="3",[0x66]="4",[0x6d]="5",
   [0x08]="_",[0x00]=" " }
 
 local function sum10(b) local s = 0 for i = 1, 10 do s = s + b[i] end return s % 256 end
--- byte 10: 0x80 a caldaia accesa, 0x40 a caldaia spenta (visto il 31/12/2026); il resto della trama non cambia
-local function valid(b) return (b[10] == 0x80 or b[10] == 0x40) and sum10(b) == b[11] end
+-- byte 10 = marcatore di fase della centralina: 0x80 in funzione, 0x40 spenta, 0x90 fine spegnimento/inizio accensione
+-- (visti il 31/12/2026). Si accetta qualsiasi valore con i 4 bit bassi a zero; uno mai visto viene segnalato una volta.
+local seenMk = { [0x80] = true, [0x40] = true, [0x90] = true }
+local function valid(b)
+  if b[10] == 0 or b[10] % 16 ~= 0 or sum10(b) ~= b[11] then return false end
+  if not seenMk[b[10]] and b[1] == 0x00 then seenMk[b[10]] = true; print(string.format("I marcatore nuovo %02x", b[10])) end
+  return true
+end
 local function frame(t, addr, v)
   local r = { t, addr % 256, math.floor(addr / 256) % 256, v or 0, 0, 0, 0, 0, 0, 0 }
   r[11] = sum10(r)
@@ -60,10 +66,15 @@ local function getbyte()
   return #win == 11
 end
 
+local lastDump = 0
 local function waitPoll()
+  local tail = {}
   for n = 1, 5000 do
     if getbyte() and win[1] == 0x00 and valid(win) then return true end
+    tail[#tail + 1] = win[#win]; if #tail > 44 then table.remove(tail, 1) end
   end
+  -- diagnosi: i byte arrivano ma non sono trame riconosciute (es. formato diverso in una fase); al massimo una riga al minuto
+  if os.time() - lastDump >= 60 then lastDump = os.time(); print("I nessun poll, ultimi byte: " .. hex(tail)) end
   return false
 end
 
