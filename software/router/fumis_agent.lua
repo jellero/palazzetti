@@ -1,0 +1,147 @@
+-- Agente sul router (GL.iNet) per la centralina Fumis ALPHA della Palazzetti.
+-- Legge a intervalli i registri di stato e scrive SOLO i valori ammessi qui sotto.
+-- Uscita su stdout, una riga per evento:
+--   R <ADDR> <8 byte hex>          lettura riuscita
+--   D <testo>                      il display del pannello è cambiato
+--   W <ADDR> <val> OK|ERR <motivo> esito di una scrittura
+--   I <messaggio>                  informazione
+-- Comandi: righe nel file /tmp/fumis_cmd ("R 203C", "W 202A 5"), letto e cancellato a ogni giro.
+-- Scritture ammesse:
+--   202A potenza 1..5
+--   2044 accensione 2 / spegnimento 1 (la centralina esegue e riporta il registro a 0)
+--   1C00..1C69 parametri PAR0..PAR105, solo dentro i limiti LIMMIN (80A2+n) / LIMMAX (810C+n)
+--              che la centralina stessa dichiara, letti subito prima della scrittura
+local DEV = "/dev/ttyACM0"
+local CMDFILE = "/tmp/fumis_cmd"
+local POLL = tonumber(arg[1]) or 15
+local REGS = { 0x200A, 0x201C, 0x2012, 0x2026, 0x202A, 0x2000, 0x203C, 0x2044, 0x209A, 0x1C30 }
+
+os.execute("stty -F " .. DEV .. " 38400 raw -echo -ixon -ixoff -crtscts cs8 -cstopb -parenb -parmrk clocal")
+local f = assert(io.open(DEV, "r+b"))
+f:setvbuf("no")
+io.stdout:setvbuf("line")
+
+local SEG = { [0x3f]="0",[0x06]="1",[0x5b]="2",[0x4f]="3",[0x66]="4",[0x6d]="5",[0x7d]="6",[0x07]="7",
+  [0x7f]="8",[0x6f]="9",[0x77]="A",[0x7c]="b",[0x39]="C",[0x58]="c",[0x5e]="d",[0x79]="E",[0x71]="F",
+  [0x3d]="G",[0x76]="H",[0x74]="h",[0x30]="I",[0x10]="i",[0x1e]="J",[0x38]="L",[0x54]="n",[0x37]="N",
+  [0x5c]="o",[0x73]="P",[0x67]="q",[0x50]="r",[0x78]="t",[0x3e]="U",[0x1c]="u",[0x6e]="y",[0x40]="-",
+  [0x08]="_",[0x00]=" " }
+
+local function sum10(b) local s = 0 for i = 1, 10 do s = s + b[i] end return s % 256 end
+local function valid(b) return b[10] == 0x80 and sum10(b) == b[11] end
+local function frame(t, addr, v)
+  local r = { t, addr % 256, math.floor(addr / 256) % 256, v or 0, 0, 0, 0, 0, 0, 0 }
+  r[11] = sum10(r)
+  return r
+end
+local function same(a, b) for i = 1, 11 do if a[i] ~= b[i] then return false end end return true end
+local function hex(d) local h = {} for i, v in ipairs(d) do h[i] = string.format("%02x", v) end return table.concat(h, " ") end
+
+local win, disp = {}, nil
+local function getbyte()
+  local c = f:read(1)
+  if not c then print("I seriale chiusa"); os.exit(1) end
+  win[#win + 1] = c:byte()
+  if #win > 11 then table.remove(win, 1) end
+  if #win == 11 and win[1] == 0x04 and valid(win) then          -- display del pannello
+    local t = {}
+    for i = 2, 9 do t[#t + 1] = (SEG[win[i] % 128] or "?") .. (win[i] >= 128 and "." or "") end
+    t = table.concat(t)
+    if t ~= disp then disp = t; print("D " .. t) end
+  end
+  return #win == 11
+end
+
+local function waitPoll()
+  for n = 1, 5000 do
+    if getbyte() and win[1] == 0x00 and valid(win) then return true end
+  end
+  return false
+end
+
+local function send(req)
+  -- ultima barriera: solo letture, oppure scritture già controllate da allowed()
+  assert(req[1] == 0x02 or req[1] == 0x01)
+  f:write(string.char(unpack(req))); f:flush(); win = {}
+end
+
+local function readAddr(addr)
+  local req = frame(0x02, addr)
+  for attempt = 1, 6 do
+    if not waitPoll() then return nil, "nessun poll" end
+    send(req)
+    for i = 1, 66 do
+      if getbyte() and win[1] == 0x02 and valid(win) and not same(win, req) then
+        local d = {}
+        for k = 2, 9 do d[#d + 1] = win[k] end
+        return d
+      end
+    end
+  end
+  return nil, "nessuna risposta"
+end
+
+local function allowed(addr, v)
+  if addr == 0x202A then return v >= 1 and v <= 5, "potenza 1..5" end
+  if addr == 0x2044 then return v == 1 or v == 2, "solo 1 (spegni) o 2 (accendi)" end
+  if addr >= 0x1C00 and addr <= 0x1C69 then
+    local n = addr - 0x1C00
+    local lo, e1 = readAddr(0x80A2 + n)
+    local hi, e2 = readAddr(0x810C + n)
+    if not lo or not hi then return false, "limiti non letti" end
+    if lo[1] > hi[1] or hi[1] == 0 then return false, "limiti non validi" end
+    return v >= lo[1] and v <= hi[1], string.format("limiti %d..%d", lo[1], hi[1])
+  end
+  return false, "indirizzo non ammesso"
+end
+
+local function write(addr, v)
+  local ok, why = allowed(addr, v)
+  if not ok then return false, why end
+  local expected = (addr == 0x2044) and 0 or v
+  for attempt = 1, 2 do
+    if not waitPoll() then return false, "nessun poll" end
+    send(frame(0x01, addr, v))
+    for k = 1, 3 do
+      local d = readAddr(addr)
+      if d and d[1] == expected then return true, "riletto " .. d[1] end
+    end
+  end
+  return false, "valore non confermato"
+end
+
+local queue = {}
+local function command(line)
+  local op, a, v = line:match("^(%a)%s+(%x+)%s*(%d*)")
+  if not op then return end
+  a = tonumber(a, 16)
+  if op == "R" then queue[#queue + 1] = a
+  elseif op == "W" and v ~= "" then
+    local ok, why = write(a, tonumber(v))
+    print(string.format("W %04X %s %s %s", a, v, ok and "OK" or "ERR", why))
+  end
+end
+
+print("I agente avviato, intervallo " .. POLL .. " s")
+local nextPoll = 0
+while true do
+  local now = os.time()
+  local cf = io.open(CMDFILE, "r")
+  if cf then
+    local lines = {}
+    for l in cf:lines() do lines[#lines + 1] = l end
+    cf:close(); os.remove(CMDFILE)
+    for _, l in ipairs(lines) do command(l) end
+  end
+  if now >= nextPoll then
+    nextPoll = now + POLL
+    for _, a in ipairs(REGS) do queue[#queue + 1] = a end
+  end
+  local a = table.remove(queue, 1)
+  if a then
+    local d, err = readAddr(a)
+    if d then print(string.format("R %04X %s", a, hex(d))) else print(string.format("I lettura %04X fallita: %s", a, err)) end
+  else
+    for i = 1, 400 do getbyte() end      -- circa 0,1 s di traffico: aggiorna il display
+  end
+end
