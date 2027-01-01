@@ -189,7 +189,7 @@ function renderHome() {
     <details class="tech" ${localStorage.techOpen === "1" ? "open" : ""} ontoggle="localStorage.techOpen = this.open ? 1 : 0"><summary>Dettagli tecnici</summary><div class="techgrid">
       <div><span>Aggiornato</span>${n.t ? fmtTs(n.t) : "—"}</div>
       <div><span>Codice stato</span>${n.status ?? "—"}</div>
-      <div><span>Scritta sul pannello</span>${esc(n.display ?? "—")}</div>
+      <div><span>Scritta sul pannello</span>${esc(n.display ?? "—")}${(() => { const m = /^\s*(\d+)°(\d)\s+(\d+)°\s*$/.exec(n.display || ""); return m ? `<div class="muted" style="font-size:13px">acqua ${m[1]} °C · potenza ${m[2]} · fumi ${m[3]} °C</div>` : ""; })()}</div>
       <div><span>Acqua T01 / T02</span>${nf(n.t1, 1)} / ${nf(n.t2, 1)} °C</div>
       <div><span>Fumi T03</span>${nf(n.t3)} °C</div>
       <div><span>Tiraggio deltaP</span>${nf(n.dp)} (obiettivo ${n.dp_target ?? "—"} ±${n.dp_tol}%)</div>
@@ -200,7 +200,7 @@ function renderHome() {
       ${(() => { const b = (n.io || "").split(" ").map(h => parseInt(h, 16)); if (!n.io) return "";
         const nm = x => esc(ioName(x.key).replace(/^[io]0\d · /, "")), on = x => !!(b[x.byte] & x.bit);
         const outs = IO.filter(x => x.kind === "out" && on(x)).map(nm).join(", ") || "nessuna";
-        const ins = IO.filter(x => x.say).map(x => `${esc(x.say[0])}: ${esc(on(x) ? x.say[1] : x.say[2])}`).join("<br>");
+        const ins = IO.filter(x => x.say).map(x => esc(on(x) ? x.say[0] : x.say[1])).join("<br>");
         return `<div><span>Cosa è acceso adesso</span>${outs}</div><div><span>Segnali che la caldaia riceve</span>${ins}</div>`; })()}
     </div>${(() => { const c = D.counters; if (!c) return "";
       const d = m => m == null ? "—" : fmtDur(m * 60);
@@ -459,16 +459,16 @@ function renderParamTable() {
 
 /* ingressi e uscite: byte 0 di 0x203C = ingressi, byte 2 = uscite (un bit ciascuno) */
 const IO = [
-  { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "sempre attivo finora: da confermare aprendo lo sportello", say: ["Sportello", "segnale presente (di solito vuol dire chiuso)", "segnale assente: sportello aperto?"] },
-  { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "attivo a caldaia in funzione, spento a caldaia ferma", say: ["Sicurezza tiraggio (pressostato)", "a posto, i fumi escono", "non interviene (normale a caldaia ferma)"] },
-  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "confermato: attivo = il termostato non chiede calore", onTxt: "attivo · non chiede calore", offTxt: "spento · chiede calore", say: ["Termostato di casa", "non chiede calore", "chiede calore"] },
+  { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "sempre attivo finora: da confermare aprendo lo sportello", say: ["Sportello chiuso", "Sportello aperto?"] },
+  { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "attivo a caldaia in funzione, spento a caldaia ferma", say: ["Tiraggio a posto", "Tiraggio fermo (normale a caldaia spenta)"] },
+  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "confermato: attivo = il termostato non chiede calore", onTxt: "attivo · non chiede calore", offTxt: "spento · chiede calore", say: ["Termostato non chiede calore", "Termostato chiede calore"] },
   { key: "i4", byte: 0, bit: 0x08, kind: "in", name: "i04 · non collegato", note: "mai visto attivo" },
   { key: "x5", byte: 0, bit: 0x10, kind: "in", name: "segnale da identificare", note: "cambia ogni ~20 s anche durante lo spegnimento" },
   { key: "o1", byte: 2, bit: 0x01, kind: "out", name: "o01 · candeletta di accensione", note: "confermato: accesa solo all'inizio dell'accensione" },
   { key: "o2", byte: 2, bit: 0x02, kind: "out", name: "o02 · ventola fumi", note: "accesa per tutto il funzionamento e lo spegnimento" },
   { key: "o3", byte: 2, bit: 0x04, kind: "out", name: "o03 · motore di pulizia (probabile)", note: "circa 2 minuti, insieme a una pulizia del braciere" },
   { key: "o4", byte: 2, bit: 0x08, kind: "out", name: "o04 · coclea della caldaia", note: "si accende e spegne a ogni carico del braciere" },
-  { key: "o5", byte: 2, bit: 0x10, kind: "out", name: "o05 · pompa (circolatore)" },
+  { key: "o5", byte: 2, bit: 0x10, kind: "out", name: "o05 · circolatore" },
   { key: "o6", byte: 2, bit: 0x20, kind: "out", name: "o06 · caricatore pellet / coclea esterna (Feeder 2)", note: "circa 2 minuti; riempie il serbatoio, il livello del sensore sale" },
 ];
 function renderIO() {
