@@ -135,6 +135,10 @@ tr.pdetail td { background: var(--band); white-space: normal; }
 .phelp p { margin: 6px 0; max-width: 70ch; line-height: 1.45; }
 .pmeta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--text-2); margin: 8px 0; }
 .warnline { color: var(--text); border-left: 3px solid var(--warning); padding-left: 8px; }
+.legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-2); margin: 2px 0 4px; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.anh { margin: 14px 0 4px; font-size: 15px; }
+.ancauses { margin: 4px 0 10px; padding-left: 18px; }
 .btn.small { padding: 4px 10px; font-size: 13px; }
 .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px dashed var(--text-2); color: var(--text-2); }
 .group-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; }
@@ -292,6 +296,22 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
         <summary>Parametri tecnici</summary>
         <div class="toolbar" style="margin-top:4px"><label class="sw"><input type="checkbox" id="editParams"><span></span></label><span>Abilita modifiche</span><button class="btn" id="reloadParams" style="margin-left:auto">Rileggi dalla caldaia</button></div>
         <div class="tablewrap" style="margin-bottom:14px"><table id="pTable"></table></div>
+      </details>
+      <details class="tech" id="anBox">
+        <summary>Analisi della fiamma e dei dati</summary>
+        <div class="seg" id="anRange" style="margin:6px 0 12px"><button data-h="6">6 ore</button><button data-h="24" class="on">24 ore</button><button data-h="72">3 giorni</button><button data-h="168">7 giorni</button></div>
+        <h4 class="anh">Cali di fiamma per potenza</h4>
+        <p class="muted" style="font-size:14px">Un calo è quando i fumi scendono di almeno 30 °C in meno di tre minuti.</p>
+        <div class="tablewrap" style="margin-bottom:10px"><table id="anPower"></table></div>
+        <h4 class="anh">Cosa succede prima dei cali</h4>
+        <ul id="anCauses" class="ancauses"></ul>
+        <div class="tablewrap" style="margin-bottom:14px"><table id="anDrops"></table></div>
+        <h4 class="anh">Attività di ingressi e uscite</h4>
+        <div class="tablewrap" style="margin-bottom:14px"><table id="anIO"></table></div>
+        <h4 class="anh">Tutti i valori che cambiano</h4>
+        <p class="muted" style="font-size:14px" id="anRegsNote"></p>
+        <p class="muted" style="font-size:13px">«Segue i fumi»: vicino a 1 sale e scende con i fumi, vicino a −1 fa il contrario. «Vicino ai cali»: quante volte in più cambia nel minuto attorno a un calo rispetto al solito.</p>
+        <div class="tablewrap" style="margin-bottom:14px"><table id="anRegs"></table></div>
       </details>
       <details class="tech">
         <summary>Ingressi e uscite</summary>

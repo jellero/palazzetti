@@ -57,7 +57,9 @@ local function getbyte()
     t = table.concat(t)
     if t ~= disp then disp = t; print("D " .. t) end
   end
-  if #win == 11 and win[1] == 0x01 and valid(win) and not (lastSent and same(win, lastSent)) then
+  -- scrittura vera: dopo indirizzo e valore (2 byte) il resto della trama è a zero; scarta le finestre casuali
+  if #win == 11 and win[1] == 0x01 and win[6] == 0 and win[7] == 0 and win[8] == 0 and win[9] == 0
+     and valid(win) and not (lastSent and same(win, lastSent)) then
     local d = {}
     for i = 4, 9 do d[#d + 1] = win[i] end
     local line = string.format("P %02X%02X %s", win[3], win[2], hex(d))

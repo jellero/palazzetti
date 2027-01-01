@@ -134,7 +134,8 @@ const CHARTS = [
   { title: "Temperatura dell'acqua", sub: "°C · la linea tratteggiata è l'obiettivo", unit: "°C", dec: 1, target: () => D.now.setT, targetLabel: "obiettivo", series: [{ k: "t1", name: "Acqua", c: "--series-1" }] },
   { title: "Temperatura dei fumi", sub: "°C · quando scende di colpo la fiamma si è abbassata", unit: "°C", dec: 0, series: [{ k: "t3", name: "Fumi", c: "--series-1" }] },
   { title: "Pellet nel serbatoio", sub: "% · letto dal sensore a ultrasuoni; 100 = soglia di pieno, 0 = soglia di vuoto. Confrontalo con i fumi qui sopra", unit: "%", dec: 0, target: () => pFill((D.plevelTh || {}).low), targetLabel: "livello basso", series: [{ k: "pfill", name: "Serbatoio", c: "--series-1" }] },
-  { title: "Regolarità della fiamma", sub: "tiraggio · dentro la fascia azzurra = regolare", unit: "", dec: 0, band: () => D.now.dp_target ? [D.now.dp_target * .85, D.now.dp_target * 1.15] : null, series: [{ k: "dp", name: "Tiraggio", c: "--series-1" }] },
+  { title: "Regolarità della fiamma", sub: "tiraggio misurato e obiettivo che la centralina si dà · quando il misurato salta sopra l'obiettivo la centralina rallenta la ventola", unit: "", dec: 0, series: [{ k: "dp", name: "Tiraggio misurato", c: "--series-1" }, { k: "dpt", name: "Obiettivo", c: "--series-2" }] },
+  { title: "Ventola fumi", sub: "giri al minuto · circa 2.830 è il massimo: se resta lì la ventola non ha più margine", unit: "giri", dec: 0, series: [{ k: "rpm", name: "Ventola", c: "--series-1" }] },
   { title: "Temperatura della stanza", sub: "°C", unit: "°C", dec: 1, series: [{ k: "t5", name: "Stanza", c: "--series-1" }] },
 ];
 let rangeH = 3, viewMode = "chart";
@@ -171,7 +172,8 @@ async function renderHistory(quiet) {
 }
 function lineChart(cfg, pts) {
   const card = document.createElement("div"); card.className = "card";
-  card.innerHTML = `<h3>${cfg.title}</h3><div class="sub">${cfg.sub}</div><div class="chart"><svg></svg><div class="tip hidden"></div></div>`;
+  const legend = cfg.series.length > 1 ? `<div class="legend">${cfg.series.map(s => `<span><span class="dot" style="background:var(${s.c})"></span>${esc(s.name)}</span>`).join("")}</div>` : "";
+  card.innerHTML = `<h3>${cfg.title}</h3><div class="sub">${cfg.sub}</div>${legend}<div class="chart"><svg></svg><div class="tip hidden"></div></div>`;
   const svg = card.querySelector("svg"), tip = card.querySelector(".tip"), wrap = card.querySelector(".chart");
   const draw = () => {
     const W = wrap.clientWidth || 500, H = svg.clientHeight || 190, m = { l: 40, r: 10, t: 10, b: 22 };
@@ -360,17 +362,17 @@ function renderParamTable() {
 
 /* ingressi e uscite: byte 0 di 0x203C = ingressi, byte 2 = uscite (un bit ciascuno) */
 const IO = [
-  { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "da confermare" },
-  { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "acceso a caldaia in funzione, spento a caldaia ferma" },
-  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "acceso = non chiede calore", inv: true },
-  { key: "i4", byte: 0, bit: 0x08, kind: "in", name: "i04 · non collegato" },
-  { key: "x5", byte: 0, bit: 0x10, kind: "in", name: "segnale da identificare", note: "cambia ogni ~20 s a caldaia accesa" },
-  { key: "o1", byte: 2, bit: 0x01, kind: "out", name: "o01 · candeletta di accensione" },
-  { key: "o2", byte: 2, bit: 0x02, kind: "out", name: "o02 · ventola fumi" },
-  { key: "o3", byte: 2, bit: 0x04, kind: "out", name: "o03 · non usata" },
-  { key: "o4", byte: 2, bit: 0x08, kind: "out", name: "o04 · coclea" },
+  { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "sempre attivo finora: da confermare aprendo lo sportello" },
+  { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "attivo a caldaia in funzione, spento a caldaia ferma" },
+  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "confermato: attivo = il termostato non chiede calore" },
+  { key: "i4", byte: 0, bit: 0x08, kind: "in", name: "i04 · non collegato", note: "mai visto attivo" },
+  { key: "x5", byte: 0, bit: 0x10, kind: "in", name: "segnale da identificare", note: "cambia ogni ~20 s anche durante lo spegnimento" },
+  { key: "o1", byte: 2, bit: 0x01, kind: "out", name: "o01 · candeletta di accensione", note: "confermato: accesa solo all'inizio dell'accensione" },
+  { key: "o2", byte: 2, bit: 0x02, kind: "out", name: "o02 · ventola fumi", note: "accesa per tutto il funzionamento e lo spegnimento" },
+  { key: "o3", byte: 2, bit: 0x04, kind: "out", name: "o03 · motore di pulizia (probabile)", note: "circa 2 minuti, insieme a una pulizia del braciere" },
+  { key: "o4", byte: 2, bit: 0x08, kind: "out", name: "o04 · coclea della caldaia", note: "si accende e spegne a ogni carico del braciere" },
   { key: "o5", byte: 2, bit: 0x10, kind: "out", name: "o05 · pompa (circolatore)" },
-  { key: "o6", byte: 2, bit: 0x20, kind: "out", name: "o06 · non usata / secondo caricatore" },
+  { key: "o6", byte: 2, bit: 0x20, kind: "out", name: "o06 · caricatore pellet / coclea esterna (Feeder 2)", note: "circa 2 minuti; riempie il serbatoio, il livello del sensore sale" },
 ];
 function renderIO() {
   const b = (D.now.io || "").split(" ").map(h => parseInt(h, 16));
@@ -404,3 +406,31 @@ function ask(title, change, note, fn, yesLabel = "Conferma", noFn = null) {
 $("#cNo").onclick = () => { $("#confirm").close(); onNo && onNo(); };
 $("#cYes").onclick = () => { $("#confirm").close(); onYes && onYes(); };
 showApp().catch(() => {});
+
+/* analisi: cali di fiamma, potenze, ingressi e uscite, registri che cambiano */
+let AN = null, anH = 24;
+const ioName = k => { const x = IO.find(i => i.key === k); return (D.ioNames || {})[k] || (x ? x.name : k); };
+async function loadAnalysis() {
+  try { AN = await api(`/api/analysis?h=${anH}`); } catch (e) { return; }
+  renderAnalysis();
+}
+function renderAnalysis() {
+  if (!AN) return;
+  const yes = v => v ? "sì" : "—";
+  $("#anPower").innerHTML = AN.byPower.length ? `<thead><tr><th>Potenza</th><th class="r">Ore in funzione</th><th class="r">Cali di fiamma</th><th class="r">Cali all'ora</th><th class="r">Fumi medi</th><th class="r">Ventola al massimo</th></tr></thead><tbody>${AN.byPower.map(p =>
+    `<tr><td class="num">${p.pwr}</td><td class="r num">${nf(p.hours, 1)}</td><td class="r num">${p.drops}</td><td class="r num">${nf(p.perHour, 1)}</td><td class="r num">${p.t3} °C</td><td class="r num">${p.rpmMax}% del tempo</td></tr>`).join("")}</tbody>`
+    : `<tbody><tr><td class="muted">La caldaia non ha funzionato in questo periodo.</td></tr></tbody>`;
+  const causes = {}; AN.drops.forEach(d => causes[d.cause] = (causes[d.cause] || 0) + 1);
+  $("#anCauses").innerHTML = AN.drops.length ? Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<li><b class="num">${n}</b> · ${esc(c)}</li>`).join("") : "<li>Nessun calo di fiamma in questo periodo.</li>";
+  $("#anDrops").innerHTML = AN.drops.length ? `<thead><tr><th>Ora</th><th class="r">Pot.</th><th class="r">Fumi</th><th class="r">Tiraggio prima → max</th><th class="r">Obiettivo</th><th class="r">Ventola prima → min</th><th class="r">Coclea 3 min prima</th><th>Carico pellet</th><th>Pulizia</th><th>Causa vista nei dati</th></tr></thead><tbody>${AN.drops.map(d =>
+    `<tr><td class="num">${fmtT(d.t)}</td><td class="r num">${d.pwr}</td><td class="r num">${d.peak} → ${d.low} °C</td><td class="r num">${nf(d.dpBefore)} → ${nf(d.dpMax)}</td><td class="r num">${d.dptAround ? (d.dptAround[0] === d.dptAround[1] ? d.dptAround[0] : d.dptAround[0] + "–" + d.dptAround[1]) : "non registrato"}</td><td class="r num">${nf(d.rpmBefore)} → ${nf(d.rpmMin)}</td><td class="r num">${d.auger == null ? "—" : d.auger + "%"}</td><td>${yes(d.feeder)}</td><td>${yes(d.clean)}</td><td class="wrap">${esc(d.cause)}</td></tr>`).join("")}</tbody>` : "";
+  $("#anIO").innerHTML = `<thead><tr><th>Nome</th><th class="r">Attivo</th><th class="r">Accensioni</th><th class="r">Durata tipica</th><th class="r">Ultima volta</th></tr></thead><tbody>${AN.io.map(x =>
+    `<tr><td class="wrap">${esc(ioName(x.key))}</td><td class="r num">${x.on}% del tempo</td><td class="r num">${x.starts}</td><td class="r num">${x.typical == null ? "—" : x.typical < 120 ? x.typical + " s" : fmtDur(x.typical)}</td><td class="r num">${x.last ? fmtT(x.last) : "—"}</td></tr>`).join("")}</tbody>`;
+  const moving = AN.regs.filter(x => x.changes), still = AN.regs.length - moving.length;
+  $("#anRegsNote").textContent = AN.scanSince ? `Tutti i byte da 0x2000 a 0x20FF vengono letti a rotazione ogni 5 minuti circa (dati dal ${new Date(AN.scanSince * 1000).toLocaleString("it-IT")}). ${moving.length} byte sono cambiati, ${still} sono rimasti fissi. In cima quelli non ancora capiti che cambiano più spesso vicino ai cali di fiamma.` : "La lettura di tutti i registri è appena partita: i primi risultati tra qualche minuto.";
+  $("#anRegs").innerHTML = moving.length ? `<thead><tr><th>Byte</th><th>Significato</th><th class="r">Cambi</th><th class="r">Valori</th><th class="r">Adesso</th><th class="r">Segue i fumi</th><th class="r">Vicino ai cali</th></tr></thead><tbody>${moving.map(x =>
+    `<tr><td class="num">${x.addr}</td><td class="wrap">${x.name ? esc(x.name) : `<span class="muted">da capire</span>`}</td><td class="r num">${x.changes}</td><td class="r num">${x.min}–${x.max}</td><td class="r num">${x.last}</td><td class="r num">${x.corrT3 == null ? "—" : nf(x.corrT3, 2)}</td><td class="r num">${x.dropRatio == null ? "—" : "×" + nf(x.dropRatio, 1)}</td></tr>`).join("")}</tbody>` : "";
+}
+$("#anBox").addEventListener("toggle", e => { if (e.target.open) loadAnalysis(); });
+$("#anRange").onclick = e => { if (e.target.dataset.h == null) return; anH = +e.target.dataset.h; segOn("#anRange", e.target); loadAnalysis(); };
+setInterval(() => { if ($("#anBox").open) loadAnalysis(); }, 120000);
