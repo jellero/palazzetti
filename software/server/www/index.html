@@ -142,6 +142,19 @@ tr.pdetail td { background: var(--band); white-space: normal; }
 .testbox h4 { margin: 0 0 4px; font-size: 15px; }
 .testbox p, .testbox ol { margin: 4px 0; font-size: 14px; }
 .testbox ol { padding-left: 20px; }
+td.iostate { white-space: normal; min-width: 80px; }
+#ioTable td.wrap { min-width: 150px; }
+@media (max-width: 480px) {
+  .tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { padding: 12px; }
+  .tile .v { font-size: 26px; }
+  .tile .v small { font-size: 14px; }
+  .tile .k, .tile .s { font-size: 13px; }
+  .techgrid { grid-template-columns: 1fr 1fr; }
+  #ioTable th, #ioTable td { padding: 8px 8px; }
+  #ioTable .btn.small { padding: 4px 7px; font-size: 12px; }
+  #ioTable td.wrap { min-width: 130px; }
+}
 .btn.small { padding: 4px 10px; font-size: 13px; }
 .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px dashed var(--text-2); color: var(--text-2); }
 .group-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; }

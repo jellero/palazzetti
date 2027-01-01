@@ -393,11 +393,11 @@ function renderIO() {
   const b = (D.now.io || "").split(" ").map(h => parseInt(h, 16));
   const row = x => {
     const on = b.length > x.byte ? !!(b[x.byte] & x.bit) : null, nm = (D.ioNames || {})[x.key];
-    return `<tr><td class="num">${x.kind === "in" ? "Ingresso" : "Uscita"}</td><td class="wrap"><b>${esc(nm || x.name)}</b>${nm ? `<div class="muted" style="font-size:12px">${esc(x.name)}</div>` : ""}${x.note ? `<div class="muted" style="font-size:12px">${esc(x.note)}</div>` : ""}</td>
-      <td>${on == null ? "—" : `<span class="dot" style="background:var(${on ? "--good" : "--line"});margin-right:6px"></span>${on ? x.onTxt || "attivo" : x.offTxt || "spento"}`}</td>
+    return `<tr><td class="wrap"><div class="muted" style="font-size:12px">${x.kind === "in" ? "Ingresso" : "Uscita"}</div><b>${esc(nm || x.name)}</b>${nm ? `<div class="muted" style="font-size:12px">${esc(x.name)}</div>` : ""}${x.note ? `<div class="muted" style="font-size:12px">${esc(x.note)}</div>` : ""}</td>
+      <td class="iostate">${on == null ? "—" : `<span class="dot" style="background:var(${on ? "--good" : "--line"});margin-right:6px"></span>${on ? x.onTxt || "attivo" : x.offTxt || "spento"}`}</td>
       <td class="r"><button class="btn small" data-ioname="${x.key}">Rinomina</button></td></tr>`;
   };
-  $("#ioTable").innerHTML = `<thead><tr><th>Tipo</th><th>Nome</th><th>Adesso</th><th></th></tr></thead><tbody>${IO.map(row).join("")}</tbody>`;
+  $("#ioTable").innerHTML = `<thead><tr><th>Nome</th><th>Adesso</th><th></th></tr></thead><tbody>${IO.map(row).join("")}</tbody>`;
   document.querySelectorAll("[data-ioname]").forEach(bt => bt.onclick = async () => {
     const x = IO.find(i => i.key === bt.dataset.ioname), cur = (D.ioNames || {})[x.key] || "";
     const v = prompt(`Nuovo nome per «${x.name}» (vuoto = nome predefinito)`, cur);
