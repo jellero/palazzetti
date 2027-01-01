@@ -15,17 +15,16 @@ Dal [bus e registri](bus-e-registri.md), dal [collegamento hardware](collegament
 | Frame | 11 byte `[tipo][8 dati][marcatore][checksum]`; tipi `0x00` poll, `0x01` scrittura, `0x02` lettura, `0x04` display; l'agente trasmette solo dopo un poll `0x00` |
 | Registri | `0x2000`–`0x20FF` stato/temperature/contatori, `0x1C00`+n parametri, `0x80A2`/`0x810C` limiti |
 
-Una stufa è «nostra» solo se ha **tutte** queste cose. Una centralina diversa (Micronova, Tiemme, Duepi) vuole un altro adattatore e un altro driver nell'agente: non basta cambiare cavo.
+Una stufa è «nostra» solo se ha **tutte** queste cose. Una centralina diversa (Micronova, Tiemme, Duepi, MCZ Maestro, Edilkamin) vuole un altro adattatore o ponte e un altro driver nell'agente: non basta cambiare cavo. La consideriamo comunque se ha un canale bidirezionale: seriale, RS485, Wi-Fi locale o radio/Bluetooth.
 
 ## Stati
 
 - **Compatibile**: stessa centralina Fumis e stesso bus, fonte affidabile o prova sul campo.
 - **Probabile**: stessa famiglia Fumis secondo fonti pubbliche; va provata sul campo prima di venderla come compatibile.
-- **In sviluppo**: altra centralina con protocollo documentato o ricavato dalla community; servono adattatore e driver nuovi.
-- **Non previsto**: elettronica chiusa o raggiungibile solo via cloud/modulo proprietario.
-- **Da verificare**: nessuna fonte trovata; non è una classificazione.
+- **In sviluppo**: altra centralina, ma con un canale bidirezionale (seriale TTL, RS232, RS485, Wi-Fi locale, Bluetooth/RF) e un protocollo documentato o ricavato dalla community; servono adattatore o ponte e un driver nuovi.
+- **Non previsto**: nessun canale bidirezionale utilizzabile (solo cloud chiuso o solo contatto on/off). Al momento nessun marchio analizzato è in questo stato.
 
-Riepilogo: 1 compatibile, 14 probabili, 17 in sviluppo, 2 non previsti, 1 da verificare.
+Riepilogo: 1 compatibile, 14 probabili, 20 in sviluppo, 0 non previsti.
 
 ## Tabella
 
@@ -60,12 +59,12 @@ Riepilogo: 1 compatibile, 14 probabili, 17 in sviluppo, 2 non previsti, 1 da ver
 | Lincar | Stufe a pellet (app My Corisit) | stufa | Micronova | **In sviluppo** | media | [LECTRONZ](https://lectronz.com/products/micronova-pellet-stove-controller), [CORISIT](https://apps.apple.com/it/app/my-corisit/id1485204777), [AGUA](https://github.com/jipem01/py-agua-iot) |
 | Thermorossi | Stufe con modulo WiNET / iControl | stufa | Micronova (probabile) | **In sviluppo** | media | [THR_HACF](https://forum.hacf.fr/t/integration-poele-a-granules-thermorossi-winet/79702), [HOMEY_MN](https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094) |
 | MCZ | Modelli Easy Connect (non Maestro) | stufa | Micronova | **In sviluppo** | bassa | [AGUA](https://github.com/jipem01/py-agua-iot), [HOMEY_MN](https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094), [LECTRONZ](https://lectronz.com/products/micronova-pellet-stove-controller) |
-| MCZ | Maestro / Maestro+ | stufa | Elettronica MCZ Maestro | **Non previsto** | media | [MCZ_GW](https://github.com/Chibald/maestrogateway), [HOMEY_MN](https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094) |
+| MCZ | Maestro / Maestro+ | stufa | Elettronica MCZ Maestro | **In sviluppo** | media | [MCZ_GW](https://github.com/Chibald/maestrogateway), [HOMEY_MN](https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094) |
 | Moretti Design (Moretti Fire) | Stufe e termostufe | stufa | Micronova o Tiemme secondo il modello | **In sviluppo** | bassa | [AGUA](https://github.com/jipem01/py-agua-iot), [LECTRONZ](https://lectronz.com/products/micronova-pellet-stove-controller), [TIEMME_HA](https://community.home-assistant.io/t/tiemme-4heat-stove-wifi-controller/374040) |
-| Edilkamin | Stufe e termostufe (The Mind, scheda Leonardo) | stufa | Edilkamin (Leonardo) | **Non previsto** | media | [EK_HA](https://community.home-assistant.io/t/edilkamin-pellet-stove-controlled-with-the-mind/471872), [EK_FIBRA](https://forum.fibra.click/d/46384-collegamento-stufa-pellet-edilkamin-modulo-inngenso) |
+| Edilkamin | Stufe e termostufe (The Mind, scheda Leonardo) | stufa | Edilkamin (Leonardo) | **In sviluppo** | bassa | [EK_PY](https://github.com/AndreMiras/edilkamin.py), [EK_HA](https://community.home-assistant.io/t/edilkamin-pellet-stove-controlled-with-the-mind/471872), [EK_FIBRA](https://forum.fibra.click/d/46384-collegamento-stufa-pellet-edilkamin-modulo-inngenso) |
 | Tiemme (marchi vari) | Centraline Tiemme con modulo 4Heat (es. Carinci, Milkuz, Oranier) | stufa | Tiemme | **In sviluppo** | media | [TIEMME_ESPH](https://github.com/leoshusar/4heat-esphome), [TIEMME_HA](https://community.home-assistant.io/t/tiemme-4heat-stove-wifi-controller/374040) |
 | Duepi (marchi vari) | Centraline Duepi EVO (es. De Dietrich, Duroflame) | stufa | Duepi EVO | **In sviluppo** | bassa | [DUEPI](https://github.com/aceindy/Duepi_EVO) |
-| Sideros | non specificata | stufa | sconosciuta | **Da verificare** | nessuna fonte | nessuna |
+| Sideros | Stufe a pellet | stufa | Micronova (probabile) | **In sviluppo** | bassa | [SETTOREZERO](https://www.settorezero.com/wordpress/archivio/servizi/pellet-stove-web-control-controllo-remoto-stufe-a-pellet-tramite-wifi/), [STUFASMART](https://stufasmart.it/) |
 
 La colonna «Certezza» dice quanto è solida l'attribuzione della centralina, non se il collegamento funziona.
 
@@ -77,7 +76,8 @@ La colonna «Certezza» dice quanto è solida l'attribuzione della centralina, n
 | Micronova | 1200 baud 8N2, una sola linea dati, lettura RAM/EEPROM per indirizzo ([ESPHome](https://esphome.io/components/micronova/)); indirizzi diversi tra schede | adattatore con optoisolatori e linea bidirezionale (la scheda espone GND, 5 V, 20 V, DATA), nuovo driver e nuova mappa registri per ogni famiglia di scheda |
 | Tiemme | RS232 9600 baud su RJ11 6P4C ([4heat-esphome](https://github.com/leoshusar/4heat-esphome)) | adattatore USB‑RS232 invece di TTL, nuovo driver; esclusi i modelli a comandi AT |
 | Duepi EVO | ricavato dall'app e dal modulo Wi-Fi ([Duepi_EVO](https://github.com/aceindy/Duepi_EVO)) | ponte seriale e driver nuovi; dati su porta e livelli da misurare |
-| MCZ Maestro, Edilkamin | nessun protocollo seriale pubblico | non previsto |
+| MCZ Maestro | WebSocket locale del modulo Wi-Fi, porta 81 ([maestrogateway](https://github.com/Chibald/maestrogateway)) | niente adattatore: il router parla col modulo in rete locale; driver WebSocket nuovo, formato che cambia col firmware |
+| Edilkamin (The Mind) | Bluetooth e API ricavati ([edilkamin.py](https://github.com/AndreMiras/edilkamin.py)) | ponte Bluetooth (es. ESP32, il router non ha BLE) e driver nuovo; da verificare quanto funziona senza cloud |
 
 ## Cosa verificare col cliente prima della vendita
 
@@ -108,11 +108,14 @@ La colonna «Certezza» dice quanto è solida l'attribuzione della centralina, n
 | EK_HA / EK_FIBRA | [Forum HA, Edilkamin The Mind](https://community.home-assistant.io/t/edilkamin-pellet-stove-controlled-with-the-mind/471872), [forum fibra.click](https://forum.fibra.click/d/46384-collegamento-stufa-pellet-edilkamin-modulo-inngenso) | Cloud/Bluetooth; porta seriale usata solo come contatto on/off |
 | TIEMME_ESPH / TIEMME_HA | [4heat-esphome](https://github.com/leoshusar/4heat-esphome), [forum HA Tiemme 4Heat](https://community.home-assistant.io/t/tiemme-4heat-stove-wifi-controller/374040) | RS232 9600 su RJ11; utenti con Carinci, Milkuz, Moretti Design Aqua Vision, Oranier |
 | DUEPI | [Duepi_EVO](https://github.com/aceindy/Duepi_EVO) | Protocollo ricavato per centraline Duepi EVO |
+| EK_PY | [edilkamin.py](https://github.com/AndreMiras/edilkamin.py) | Client open source dell'API The Mind con supporto Bluetooth (BLE) |
+| SETTOREZERO | [Settorezero, Pellet Stove Web Control](https://www.settorezero.com/wordpress/archivio/servizi/pellet-stove-web-control-controllo-remoto-stufe-a-pellet-tramite-wifi/) | Telecomando Micronova usato su molte stufe, Sideros compresa |
+| STUFASMART | [StufaSmart](https://stufasmart.it/) | Modulo Wi-Fi per schede Micronova; Sideros nell'elenco di compatibilità |
 
 ## Limiti
 
 - Quasi tutte le fonti sono progetti open source, forum e app store, non documenti dei costruttori. Nessun costruttore pubblica un elenco «modello → centralina».
 - Un'app Wi-Fi Micronova (Agua IOT, Navel, WiNET) dimostra il modulo Wi-Fi, non sempre la scheda dentro la stufa.
 - Lo stesso marchio può usare centraline diverse secondo serie e anno (es. Fonte Flamme, MCZ, Moretti Design, forse Palazzetti).
-- **Sideros**: nessuna fonte trovata. **Moretti Fire**: non è verificato che sia lo stesso marchio di Moretti Design.
+- **Sideros**: solo fonti commerciali di moduli Micronova, nessun documento del costruttore. **Moretti Fire**: non è verificato che sia lo stesso marchio di Moretti Design.
 - Per Royal ed Ecofire la centralina è dedotta dalla Connection Box Palazzetti, non letta su una scheda.

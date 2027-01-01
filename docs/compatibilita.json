@@ -386,9 +386,9 @@
     "serie": "Maestro / Maestro+",
     "tipo": "stufa",
     "centralina": "Elettronica MCZ Maestro",
-    "stato": "Non previsto",
+    "stato": "In sviluppo",
     "certezza": "media",
-    "note": "Comunicazione via WebSocket del modulo Maestro (protocollo ricavato dalla community) o cloud MCZ; nessun bus seriale documentato per collegarsi come facciamo noi.",
+    "note": "Nessuna seriale documentata, ma canale Wi-Fi bidirezionale locale: il modulo Maestro espone un WebSocket (porta 81) con lettura stato e comandi, protocollo ricavato dalla community (maestrogateway). Servirebbe un driver WebSocket nell'agente invece dell'adattatore seriale; il formato cambia tra firmware.",
     "fonti": [
       "https://github.com/Chibald/maestrogateway",
       "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
@@ -413,10 +413,11 @@
     "serie": "Stufe e termostufe (The Mind, scheda Leonardo)",
     "tipo": "stufa",
     "centralina": "Edilkamin (Leonardo)",
-    "stato": "Non previsto",
-    "certezza": "media",
-    "note": "Scheda proprietaria; app cloud The Mind o Bluetooth. La porta seriale del manuale è documentata solo come contatto di accensione/spegnimento; nessun protocollo a registri pubblico.",
+    "stato": "In sviluppo",
+    "certezza": "bassa",
+    "note": "Scheda proprietaria senza protocollo seriale pubblico (la porta seriale è documentata solo come contatto on/off), ma canale bidirezionale via Bluetooth e API The Mind, ricavati nella libreria open source edilkamin.py. Servirebbe un driver Bluetooth (il router GL.iNet non ha BLE: serve un ponte, es. ESP32) e va verificato quanto funziona senza cloud.",
     "fonti": [
+      "https://github.com/AndreMiras/edilkamin.py",
       "https://community.home-assistant.io/t/edilkamin-pellet-stove-controlled-with-the-mind/471872",
       "https://forum.fibra.click/d/46384-collegamento-stufa-pellet-edilkamin-modulo-inngenso"
     ]
@@ -448,12 +449,15 @@
   },
   {
     "marchio": "Sideros",
-    "serie": "non specificata",
+    "serie": "Stufe a pellet",
     "tipo": "stufa",
-    "centralina": "sconosciuta",
-    "stato": "Da verificare",
-    "certezza": "nessuna fonte",
-    "note": "Nessuna fonte trovata sulla centralina. Serve la foto dell'etichetta della scheda.",
-    "fonti": []
+    "centralina": "Micronova (probabile)",
+    "stato": "In sviluppo",
+    "certezza": "bassa",
+    "note": "Due fonti commerciali: Settorezero cita il telecomando Micronova su gran parte delle stufe Sideros; StufaSmart (modulo Wi-Fi su porta seriale Micronova) elenca Sideros tra le compatibili. Nessuna fonte del costruttore: confermare con la foto dell'etichetta della scheda.",
+    "fonti": [
+      "https://www.settorezero.com/wordpress/archivio/servizi/pellet-stove-web-control-controllo-remoto-stufe-a-pellet-tramite-wifi/",
+      "https://stufasmart.it/"
+    ]
   }
 ]
