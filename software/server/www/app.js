@@ -116,16 +116,19 @@ function renderHome() {
     <details class="tech"><summary>Dettagli tecnici</summary><div class="techgrid">
       <div><span>Aggiornato</span>${n.t ? fmtTs(n.t) : "—"}</div>
       <div><span>Codice stato</span>${n.status ?? "—"}</div>
-      <div><span>Pannello</span>${esc(n.display ?? "—")}</div>
+      <div><span>Scritta sul pannello</span>${esc(n.display ?? "—")}</div>
       <div><span>Acqua T01 / T02</span>${nf(n.t1, 1)} / ${nf(n.t2, 1)} °C</div>
       <div><span>Fumi T03</span>${nf(n.t3)} °C</div>
       <div><span>Tiraggio deltaP</span>${nf(n.dp)} (obiettivo ${n.dp_target ?? "—"} ±${n.dp_tol}%)</div>
       <div><span>Ventola fumi</span>${nf(n.rpm)} giri/min</div>
-      <div><span>Coclea</span>${nf(n.feeder_s, 1)} s</div>
-      <div><span>Contatore pellet</span>${nf(n.pellet)}</div>
+      <div><span>Coclea</span>${nf(n.feeder_s, 1)} s accesa per ogni ciclo di carico</div>
+      <div><span>Pellet bruciato in tutto</span>${n.pellet == null ? "—" : nf(n.pellet) + " kg"}<div class="muted" style="font-size:12px">contato dalla centralina</div></div>
       <div><span>Sensore serbatoio</span>${n.plevel ?? "—"} cm dal pellet</div>
-      <div><span>Uscite accese</span>${(() => { const b = (n.io || "").split(" ").map(h => parseInt(h, 16)); return IO.filter(x => x.kind === "out" && b[x.byte] & x.bit).map(x => esc(ioName(x.key).replace(/^o0\d · /, ""))).join(", ") || "nessuna"; })()}</div>
-      <div><span>Ingressi/uscite 0x203C</span>${esc(n.io ?? "—")}</div>
+      ${(() => { const b = (n.io || "").split(" ").map(h => parseInt(h, 16)); if (!n.io) return "";
+        const nm = x => esc(ioName(x.key).replace(/^[io]0\d · /, "")), on = x => !!(b[x.byte] & x.bit);
+        const outs = IO.filter(x => x.kind === "out" && on(x)).map(nm).join(", ") || "nessuna";
+        const ins = IO.filter(x => x.say).map(x => `${esc(x.say[0])}: ${esc(on(x) ? x.say[1] : x.say[2])}`).join("<br>");
+        return `<div><span>Cosa è acceso adesso</span>${outs}</div><div><span>Segnali che la caldaia riceve</span>${ins}</div>`; })()}
     </div>${(() => { const c = D.counters; if (!c) return "";
       const d = m => m == null ? "—" : fmtDur(m * 60);
       return `<div style="font-weight:600;font-size:14px;margin-top:4px">Contatori della centralina</div><div class="techgrid">
@@ -377,9 +380,9 @@ function renderParamTable() {
 
 /* ingressi e uscite: byte 0 di 0x203C = ingressi, byte 2 = uscite (un bit ciascuno) */
 const IO = [
-  { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "sempre attivo finora: da confermare aprendo lo sportello" },
-  { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "attivo a caldaia in funzione, spento a caldaia ferma" },
-  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "confermato: attivo = il termostato non chiede calore", onTxt: "attivo · non chiede calore", offTxt: "spento · chiede calore" },
+  { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "sempre attivo finora: da confermare aprendo lo sportello", say: ["Sportello", "segnale presente (di solito vuol dire chiuso)", "segnale assente: sportello aperto?"] },
+  { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "attivo a caldaia in funzione, spento a caldaia ferma", say: ["Sicurezza tiraggio (pressostato)", "a posto, i fumi escono", "non interviene (normale a caldaia ferma)"] },
+  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "confermato: attivo = il termostato non chiede calore", onTxt: "attivo · non chiede calore", offTxt: "spento · chiede calore", say: ["Termostato di casa", "non chiede calore", "chiede calore"] },
   { key: "i4", byte: 0, bit: 0x08, kind: "in", name: "i04 · non collegato", note: "mai visto attivo" },
   { key: "x5", byte: 0, bit: 0x10, kind: "in", name: "segnale da identificare", note: "cambia ogni ~20 s anche durante lo spegnimento" },
   { key: "o1", byte: 2, bit: 0x01, kind: "out", name: "o01 · candeletta di accensione", note: "confermato: accesa solo all'inizio dell'accensione" },
