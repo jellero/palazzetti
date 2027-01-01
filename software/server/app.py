@@ -817,7 +817,8 @@ class H(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
             return
         ctype = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
-                 ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml"}.get(os.path.splitext(path)[1], "application/octet-stream")
+                 ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml",
+                 ".json": "application/json", ".webmanifest": "application/manifest+json"}.get(os.path.splitext(path)[1], "application/octet-stream")
         b = open(path, "rb").read()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
