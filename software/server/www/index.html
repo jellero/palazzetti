@@ -138,6 +138,13 @@ tr.pdetail td { background: var(--band); white-space: normal; }
 .warnline { color: var(--text); border-left: 3px solid var(--warning); padding-left: 8px; }
 .anh { margin: 14px 0 4px; font-size: 15px; }
 .ancauses { margin: 4px 0 10px; padding-left: 18px; }
+.readmodes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.readmodes button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.readmodes button span{font-size:14px}
+.readmodes button small{font-size:12.5px;color:var(--text-2);line-height:1.35;margin-top:4px}
+.readmodes button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.readmodes button.on b::after{content:" ✓"}
+@media (max-width:600px){.readmodes{grid-template-columns:1fr}}
 .testbox { border: 1px solid var(--line); border-left: 4px solid var(--warning); border-radius: 10px; padding: 10px 14px; margin: 6px 0 14px; background: var(--surface-2); }
 .testbox h4 { margin: 0 0 4px; font-size: 15px; }
 .testbox p, .testbox ol { margin: 4px 0; font-size: 14px; }
@@ -322,6 +329,17 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
         <div class="opt"><label class="sw"><input type="checkbox" data-opt="nOffline"><span></span></label><div><b>Caldaia non raggiungibile</b><div class="muted">Nessun dato per più di 5 minuti.</div></div></div>
         <button class="btn" id="mailTest" style="margin-top:10px">Invia email di prova</button>
         <div class="muted hidden" id="mailNote" style="font-size:14px;margin-top:8px">Il server di posta non è ancora configurato: le email non partono.</div>
+      </div>
+
+      <div class="set-card">
+        <h3>📡 Frequenza di lettura</h3>
+        <p class="muted" style="margin:0 0 10px">Ogni quanto il router legge la caldaia. Sono solo letture: non cambia niente nel funzionamento della caldaia.</p>
+        <div class="readmodes" id="readModes">
+          <button data-rm="precisa"><b>Precisa</b><span>un dato al secondo</span><small>Per capire i cali di fiamma: si vede l'ordine esatto fra coclea, tiraggio e ventola.</small></button>
+          <button data-rm="normale"><b>Normale</b><span>un dato ogni 5 secondi</span><small>Via di mezzo: grafici dettagliati, meno dati da salvare.</small></button>
+          <button data-rm="leggera"><b>Leggera</b><span>un dato ogni 30 secondi</span><small>Solo per l'andamento nel tempo (giorni, settimane).</small></button>
+        </div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">I dati più vecchi di 7 giorni vengono sempre tenuti uno ogni 30 secondi, per non riempire il server. Al cambio la lettura si ferma per circa 15 secondi.</p>
       </div>
 
       <details class="tech" id="techBox">
