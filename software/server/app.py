@@ -68,10 +68,14 @@ class DB:
         CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, hash TEXT);
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT, exp INT);
         CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS regs(t INT, addr INT, data TEXT);
+        CREATE INDEX IF NOT EXISTS regs_t ON regs(t);
         """)
-        if "plevel" not in [c[1] for c in self.c.execute("PRAGMA table_info(samples)")]:
-            self.c.execute("ALTER TABLE samples ADD COLUMN plevel INT")   # sensore ultrasuoni, cm dal pellet
-            self.c.commit()
+        cols = [c[1] for c in self.c.execute("PRAGMA table_info(samples)")]
+        for col in ("plevel", "dpt"):     # plevel: sensore ultrasuoni, cm dal pellet; dpt: obiettivo di tiraggio
+            if col not in cols:
+                self.c.execute(f"ALTER TABLE samples ADD COLUMN {col} INT")
+        self.c.commit()
 
     def q(self, sql, args=(), one=False):
         with self.lock:
@@ -155,6 +159,7 @@ class Link:
         self.lastline = 0
         self.waiters = {}      # addr -> Queue
         self.lock = threading.Lock()
+        self.lastreg = {}      # addr -> bytes dell'ultima lettura salvata in regs
 
     def cmdline(self):
         r = CFG["router"] if CFG.has_section("router") else {}
@@ -195,10 +200,13 @@ class Link:
                 self.lastline = now
                 addr, d = int(m.group(1), 16), bytes.fromhex(m.group(2).replace(" ", ""))
                 self.raw[addr] = (now, d)
+                if 0x2000 <= addr < 0x2100 and self.lastreg.get(addr) != d:   # storico di ogni registro che cambia
+                    self.lastreg[addr] = d
+                    db.q("INSERT INTO regs VALUES(?,?,?)", (int(now), addr, d.hex()))
                 q = self.waiters.get(("R", addr))
                 if q:
                     q.put(d)
-                elif addr not in POLLED:            # letture manuali: nel log, per diagnosi
+                elif addr not in POLLED and not 0x2000 <= addr < 0x2100:   # letture manuali: nel log, per diagnosi
                     log(line)
                 if addr == 0x1C30:              # ultimo registro del giro
                     logic.on_cycle()
@@ -332,10 +340,10 @@ class Logic:
             self.event("online", "info", "Di nuovo collegata", f"I dati sono tornati dopo {gap // 60} minuti.")
         self.last_sample = t
         self.now = n
-        db.q("INSERT OR REPLACE INTO samples(t,status,t1,t2,t3,t5,dp,rpm,pwr,setp,pellet,io,plevel) "
-             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        db.q("INSERT OR REPLACE INTO samples(t,status,t1,t2,t3,t5,dp,rpm,pwr,setp,pellet,io,plevel,dpt) "
+             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
              (t, n.get("status"), n.get("t1"), n.get("t2"), n.get("t3"), n.get("t5"), n.get("dp"),
-              n.get("rpm"), n.get("pwr"), n.get("setT"), n.get("pellet"), n.get("io"), n.get("plevel")))
+              n.get("rpm"), n.get("pwr"), n.get("setT"), n.get("pellet"), n.get("io"), n.get("plevel"), n.get("dp_target")))
         st, pw = n["status"], n.get("pwr")
         self.t3hist = [x for x in self.t3hist if t - x[0] <= 1800] + [(t, n.get("t3"), st)]
 
@@ -619,6 +627,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.send_json(state(user))
             if u.path == "/api/history":
                 return self.send_json(history(float(qs.get("h", ["3"])[0])))
+            if u.path == "/api/analysis":
+                return self.send_json(analysis(min(168.0, float(qs.get("h", ["24"])[0]))))
             return self.send_json({"error": "non trovato"}, 404)
         name = "index.html" if u.path in ("/", "") else u.path.lstrip("/")
         path = os.path.realpath(os.path.join(WWW, name))
@@ -734,10 +744,173 @@ def history(h):
         since = now - int(h * 3600)
     span = now - since
     bucket = 30 if span <= 3 * 3600 else 60 if span <= 12 * 3600 else 120
-    rows = db.q(f"""SELECT (t/{bucket})*{bucket} AS b, avg(t1), avg(t2), avg(t3), avg(t5), avg(dp), avg(rpm), max(pwr), max(status), avg(plevel)
+    rows = db.q(f"""SELECT (t/{bucket})*{bucket} AS b, avg(t1), avg(t2), avg(t3), avg(t5), avg(dp), avg(rpm), max(pwr), max(status), avg(plevel), avg(dpt)
                     FROM samples WHERE t >= ? GROUP BY b ORDER BY b""", (since,))
-    keys = ("t", "t1", "t2", "t3", "t5", "dp", "rpm", "pwr", "status", "plevel")
+    keys = ("t", "t1", "t2", "t3", "t5", "dp", "rpm", "pwr", "status", "plevel", "dpt")
     return [{k: (round(v, 1) if isinstance(v, float) else v) for k, v in zip(keys, r)} for r in rows]
+
+
+# ------------------------------------------------------------------ analisi dei dati
+SCAN = list(range(0x2000, 0x2100, 8))     # 32 letture da 8 byte: tutta la zona dei valori in tempo reale
+
+
+def scanner():
+    """Legge a rotazione tutti i registri 0x2000-0x20FF, una lettura ogni 10 s (giro completo ~5 minuti).
+    Solo letture. I valori che cambiano finiscono nella tabella regs (vedi Link.handle)."""
+    i, pruned = 0, 0
+    while True:
+        time.sleep(10)
+        try:
+            if not logic.last_sample or time.time() - logic.last_sample > 90 or link.lock.locked():
+                continue
+            link.read(SCAN[i % len(SCAN)])
+            i += 1
+            if time.time() - pruned > 6 * 3600:
+                db.q("DELETE FROM regs WHERE t < ?", (int(time.time()) - 60 * 86400,))
+                pruned = time.time()
+        except Exception as e:
+            log("scansione:", repr(e))
+
+
+# nomi dei byte già capiti (indirizzo assoluto del byte)
+KNOWN_BYTES = {0x2000: "obiettivo tiraggio (basso)", 0x2001: "obiettivo tiraggio (alto)", 0x2002: "contatore pellet (basso)",
+               0x2003: "contatore pellet (alto)", 0x200A: "fumi (basso)", 0x200B: "fumi (alto)", 0x200E: "acqua (basso)",
+               0x200F: "acqua (alto)", 0x2010: "ritorno acqua (basso)", 0x2011: "ritorno acqua (alto)", 0x2012: "stanza (basso)",
+               0x2013: "stanza (alto)", 0x201C: "stato", 0x2020: "tiraggio misurato (basso)", 0x2021: "tiraggio misurato (alto)",
+               0x2028: "giri ventola (basso)", 0x2029: "giri ventola (alto)", 0x202A: "potenza", 0x203A: "livello pellet cm",
+               0x203C: "ingressi", 0x203E: "uscite", 0x2044: "comando accensione", 0x209A: "tempo coclea"}
+IO_BITS = [(0, 0x01, "i1"), (0, 0x02, "i2"), (0, 0x04, "i3"), (0, 0x08, "i4"), (0, 0x10, "x5"),
+           (2, 0x01, "o1"), (2, 0x02, "o2"), (2, 0x04, "o3"), (2, 0x08, "o4"), (2, 0x10, "o5"), (2, 0x20, "o6")]
+
+
+def _bit(io, byte, mask):
+    try:
+        return bool(int(io.split()[byte], 16) & mask)
+    except (AttributeError, IndexError, ValueError):
+        return None
+
+
+def _mean(v):
+    v = [x for x in v if x is not None]
+    return sum(v) / len(v) if v else None
+
+
+def _pearson(a, b):
+    n = len(a)
+    if n < 10:
+        return None
+    ma, mb = sum(a) / n, sum(b) / n
+    va = sum((x - ma) ** 2 for x in a)
+    vb = sum((y - mb) ** 2 for y in b)
+    if not va or not vb:
+        return None
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (va * vb) ** .5
+
+
+def analysis(h):
+    now = int(time.time())
+    since = now - int(h * 3600)
+    S = db.q("SELECT t,status,pwr,t3,dp,dpt,rpm,io,plevel FROM samples WHERE t >= ? ORDER BY t", (since,))
+    run = [s for s in S if s[1] == 6 and s[3] is not None]
+
+    # cali di fiamma: picco dei fumi seguito da un calo di almeno 30 °C entro 2 minuti e mezzo
+    drops = []
+    for i in range(1, len(run) - 1):
+        t0, p = run[i][0], run[i][3]
+        if not (p >= run[i - 1][3] and p > run[i + 1][3]) or t0 - run[i - 1][0] > 60:
+            continue
+        win = [x for x in run[i:i + 10] if x[0] - t0 <= 150]
+        low = min(x[3] for x in win)
+        if p - low < 30 or (drops and t0 - drops[-1]["t"] < 180):
+            continue
+        before = [x for x in run if t0 - 180 <= x[0] < t0]
+        around = [x for x in run if t0 - 40 <= x[0] <= t0 + 40]
+        after = [x for x in run if t0 <= x[0] <= t0 + 120]
+        dp_b, dp_max = _mean([x[4] for x in before]), max((x[4] for x in around if x[4] is not None), default=None)
+        dpts = [x[5] for x in before[-3:] + around if x[5]]
+        rpm_b, rpm_min = _mean([x[6] for x in before]), min((x[6] for x in after if x[6]), default=None)
+        aug = _mean([1 if _bit(x[7], 2, 0x08) else 0 for x in before])
+        feeder = any(_bit(x[7], 2, 0x20) for x in S if t0 - 600 <= x[0] <= t0)
+        clean = any(x[1] == 11 or _bit(x[7], 2, 0x04) for x in S if t0 - 300 <= x[0] <= t0 + 300)
+        if len(dpts) >= 2 and max(dpts) - min(dpts) >= 80:
+            cause = "La centralina ha cambiato l'obiettivo di tiraggio"
+        elif dp_b is not None and dp_max is not None and dp_max - dp_b >= 150:
+            cause = "Il tiraggio misurato è salito di colpo, poi la centralina ha ridotto la ventola"
+        elif rpm_b and rpm_min and rpm_b - rpm_min >= 300:
+            cause = "La ventola è stata ridotta senza un salto del tiraggio"
+        else:
+            cause = "Nessuna causa visibile nei dati"
+        drops.append({"t": t0, "pwr": run[i][2], "peak": p, "low": low, "dpBefore": round(dp_b) if dp_b else None,
+                      "dpMax": dp_max, "dptBefore": dpts[0] if dpts else None, "dptAround": [min(dpts), max(dpts)] if dpts else None,
+                      "rpmBefore": round(rpm_b) if rpm_b else None, "rpmMin": rpm_min,
+                      "auger": round(aug * 100) if aug is not None else None, "feeder": feeder, "clean": clean,
+                      "plevel": run[i][8], "cause": cause})
+
+    # tempo in funzione e cali per potenza
+    secs = {}
+    for a, b in zip(run, run[1:]):
+        if b[0] - a[0] <= 60:
+            secs[a[2]] = secs.get(a[2], 0) + b[0] - a[0]
+    by_power = [{"pwr": pw, "hours": round(sec / 3600, 2), "drops": sum(d["pwr"] == pw for d in drops),
+                 "perHour": round(sum(d["pwr"] == pw for d in drops) / (sec / 3600), 1) if sec > 600 else None,
+                 "rpmMax": round(100 * _mean([1 if (x[6] or 0) >= 2797 else 0 for x in run if x[2] == pw])),
+                 "t3": round(_mean([x[3] for x in run if x[2] == pw]))}
+                for pw, sec in sorted(secs.items()) if pw is not None]
+
+    # attività di ingressi e uscite
+    io = []
+    for byte, mask, key in IO_BITS:
+        vals = [(s[0], _bit(s[7], byte, mask)) for s in S if s[7]]
+        vals = [v for v in vals if v[1] is not None]
+        if not vals:
+            continue
+        starts, runs, cur = 0, [], None
+        for (ta, va), (tb, vb) in zip(vals, vals[1:]):
+            if vb and not va:
+                starts, cur = starts + 1, tb
+            if va and not vb and cur:
+                runs.append(tb - cur)
+                cur = None
+        runs.sort()
+        io.append({"key": key, "on": round(100 * sum(v for _, v in vals) / len(vals)), "starts": starts,
+                   "typical": runs[len(runs) // 2] if runs else None,
+                   "last": max((t for t, v in vals if v), default=None)})
+
+    # tutti i byte letti nella zona 0x2000-0x20FF: quali cambiano e quanto seguono i fumi
+    rows = db.q("SELECT t, addr, data FROM regs WHERE t >= ? ORDER BY t", (since,))
+    seq = {}
+    for t, addr, data in rows:
+        d = bytes.fromhex(data)
+        for k, v in enumerate(d):
+            seq.setdefault(addr + k, []).append((t, v))
+    rt = [s[0] for s in run]
+    regs = []
+    for a, ev in sorted(seq.items()):
+        ev.sort()
+        vals = [v for _, v in ev]
+        ch = [ev[k][0] for k in range(1, len(ev)) if ev[k][1] != ev[k - 1][1]]
+        item = {"addr": f"0x{a:04X}", "name": KNOWN_BYTES.get(a, ""), "changes": len(ch), "min": min(vals), "max": max(vals),
+                "last": vals[-1], "distinct": len(set(vals))}
+        if ch and rt:
+            xs, ys, j = [], [], 0          # valore del byte in vigore a ogni campione a caldaia accesa
+            for s in run:
+                while j + 1 < len(ev) and ev[j + 1][0] <= s[0]:
+                    j += 1
+                if ev[j][0] <= s[0]:
+                    xs.append(ev[j][1])
+                    ys.append(s[3])
+            c = _pearson(xs, ys)
+            item["corrT3"] = round(c, 2) if c is not None else None
+            near = sum(1 for tc in ch if any(-60 <= tc - d["t"] <= 40 for d in drops))
+            span = max(1, now - ev[0][0])
+            base = len(ch) / span * 100 * max(1, len(drops))
+            item["nearDrops"] = near
+            item["dropRatio"] = round(near / base, 1) if drops and base else None
+        regs.append(item)
+    regs.sort(key=lambda x: (x["changes"] == 0, bool(x["name"]), -(x.get("dropRatio") or 0), -x["changes"]))
+    first = db.q("SELECT min(t) FROM regs", one=True)
+    return {"h": h, "samples": len(S), "drops": drops[::-1], "byPower": by_power, "io": io, "regs": regs,
+            "scanSince": first[0] if first else None}
 
 
 def command(user, b):
@@ -858,6 +1031,7 @@ def main():
         return cli()
     threading.Thread(target=link.run, daemon=True).start()
     threading.Thread(target=logic.watchdog, daemon=True).start()
+    threading.Thread(target=scanner, daemon=True).start()
 
     def first_params():
         time.sleep(60)

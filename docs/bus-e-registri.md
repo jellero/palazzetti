@@ -67,11 +67,19 @@ Da una tabella Fumis di un'altra caldaia (Ferlux Velika), non ancora tutti verif
 | i02 | pressostato / termostati di sicurezza |
 | i03 | termostato esterno |
 | i04 | non collegato |
-| o01 | candeletta di accensione |
+| o01 | candeletta di accensione — **confermato** (bit `0x01` acceso solo all'inizio dell'accensione, 1/1/2027) |
 | o02 | ventola estrattore fumi |
-| o03 | non utilizzata |
+| o03 | sulla DC15 si accende ~2 minuti insieme a una pulizia del braciere: probabile motore di pulizia |
 | o04 | coclea |
 | o05 | circolatore acqua |
-| o06 | non utilizzata (secondo caricatore se configurato) |
+| o06 | caricatore pellet / coclea esterna (Feeder 2): ~2 minuti, dopo i quali il sensore a ultrasuoni vede il serbatoio più pieno |
 
 Il registro per **comandare** le uscite (test uscite del menu tecnico) non è noto. L'agente registra le trame di scrittura (tipo `0x01`) fatte da altri dispositivi sul bus (righe `P`), per identificarlo usando il test uscite dal pannello.
+
+## Analisi automatica nell'app
+
+- Ogni campione salva anche l'obiettivo di tiraggio (`0x2000`, colonna `dpt`).
+- Il servizio legge a rotazione tutta la zona `0x2000`–`0x20FF` (una lettura da 8 byte ogni 10 s, giro completo in circa 5 minuti, solo letture) e salva nella tabella `regs` ogni registro che cambia, per 60 giorni.
+- `GET /api/analysis?h=24` calcola: cali di fiamma (fumi −30 °C in meno di 3 minuti) con tiraggio, obiettivo, ventola, coclea, caricatore e pulizia attorno a ogni calo; cali all'ora per potenza; attività di ogni ingresso e uscita; per ogni byte della zona, quante volte cambia, quanto segue i fumi e quanto più spesso cambia vicino ai cali.
+
+Primi risultati (31/12/2026–1/1/2027): a potenza 5 circa 6 cali all'ora con la ventola al massimo il 69% del tempo; a potenza 4 circa 2,7 cali all'ora con la ventola al massimo il 12% del tempo. Nei cali la centralina riduce la ventola da ~2.700 a ~2.000 giri; in una parte dei casi subito prima il tiraggio misurato sale di colpo.
