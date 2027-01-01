@@ -425,6 +425,7 @@ class Logic:
         if st == 6 and ps == 11:
             return
         if st in (0, 1) and ps not in (0, 1):
+            n = self.now
             died = self.flame_died_while_feeding()
             if manual:
                 self.event("status", "info", "Spenta dall'app", "Spegnimento richiesto da un utente.")
