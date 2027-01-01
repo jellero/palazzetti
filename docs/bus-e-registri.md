@@ -137,3 +137,13 @@ Letto dal codice di comunicazione di LabTools (fumiscom), utile per chiunque vog
 - dopo una scrittura aspetta il poll successivo e rilegge il registro.
 
 Per questo il ponte non inoltra il bus a LabTools: gli manda solo un poll ogni 100 ms e, dopo una richiesta, solo la risposta della centralina.
+
+### Test delle uscite nell'app
+
+Nelle Impostazioni, «Ingressi, uscite e test delle uscite», ogni uscita ha un pulsante «Prova» con una durata. Regole, controllate dal server e dall'agente:
+
+- una sola uscita alla volta (un solo bit in `0x2040`), livello sempre 150 in `0x2042`;
+- solo a caldaia spenta (stato 0); resistenza e coclea solo con i fumi sotto 50 °C;
+- durata massima: resistenza 60 s, coclea 30 s, ventole 120 s, pompa 300 s (l'agente rifiuta oltre 300 s);
+- lo spegnimento a tempo lo fa l'**agente sul router** (`T <maschera> <secondi>`), non il server: se la connessione cade l'agente muore, ma un controllo in background lanciato all'inizio della prova spegne comunque dopo il tempo previsto + 20 s (`lua fumis_agent.lua off`); ogni agente, all'avvio, spegne un test trovato acceso;
+- durante una prova l'accensione della caldaia dall'app è bloccata; ogni prova finisce nel registro delle modifiche.

@@ -19,6 +19,16 @@ CFG.read(os.path.join(ETC, "caldaia.ini"))
 LISTEN = ("127.0.0.1", int(CFG.get("web", "port", fallback="8100")))
 DP_TOL = 15                       # PAR89
 OFFLINE_S = 300
+# test uscite (registro 0x2040, verificato con LabTools il 01/01/2027 a caldaia spenta e fredda):
+# una sola uscita alla volta; durata massima per uscita; "cold" = solo con i fumi sotto COLD_FUMI
+OUT_TEST = {
+    0x01: {"name": "Resistenza di accensione", "max": 60, "cold": True},
+    0x02: {"name": "Ventola fumi", "max": 120, "cold": False},
+    0x04: {"name": "Ventola aria", "max": 120, "cold": False},
+    0x08: {"name": "Coclea", "max": 30, "cold": True},
+    0x10: {"name": "Pompa", "max": 300, "cold": False},
+}
+COLD_FUMI = 50
 POLLED = {0x200A, 0x201C, 0x2012, 0x2026, 0x202A, 0x2000, 0x203A, 0x203C, 0x2044, 0x209A, 0x1C30}  # letti a ogni giro dall agente
 DEFAULT_OPTS = {"restartPower": False, "restartFlame": False, "tries": 2, "mail": "",
                 "nOff": True, "nAlarm": True, "nAsh": True, "nRestart": True, "nOffline": True,
@@ -164,6 +174,7 @@ class Link:
         self.waiters = {}      # addr -> Queue
         self.lock = threading.Lock()
         self.lastreg = {}      # addr -> bytes dell'ultima lettura salvata in regs
+        self.test = None       # test uscite in corso: {"mask", "until", "user"}; lo spegnimento a tempo lo fa l'agente
 
     def cmdline(self):
         r = CFG["router"] if CFG.has_section("router") else {}
@@ -223,6 +234,23 @@ class Link:
         elif line.startswith("D "):
             self.lastline = now
             self.display = line[2:]
+        elif line.startswith("T "):            # test uscite: esito di un comando, oppure "T 0 OK fine" a tempo scaduto
+            m = re.match(r"T (\d+) (OK|ERR) ?(.*)", line)
+            if m:
+                q = self.waiters.get(("T", 0x2040))
+                if q:
+                    q.put((m.group(2) == "OK", m.group(3)))
+                elif m.group(1) == "0":
+                    t = self.test
+                    if m.group(2) == "OK":
+                        self.test = None
+                    if t:
+                        audit(t["user"], "Test uscite", OUT_TEST.get(t["mask"], {}).get("name", t["mask"]), "spenta a tempo",
+                              "OK" if m.group(2) == "OK" else m.group(3))
+            log(line)
+        elif line.startswith("I test uscite"):
+            self.test = None
+            log("agente:", line)
         elif line.startswith("W "):
             m = re.match(r"W ([0-9A-F]{4}) (\d+) (OK|ERR) ?(.*)", line)
             if m:
@@ -260,6 +288,17 @@ class Link:
 
     def write(self, addr, value):
         r = self.request("W", addr, f"W {addr:04X} {int(value)}", 60)
+        return r if r else (False, "nessuna risposta dalla caldaia")
+
+    def test_active(self):
+        """test in corso; dopo la scadenza + 60 s lo si considera finito anche senza conferma (l'agente lo spegne da sé)"""
+        t = self.test
+        if t and time.time() > t["until"] + 60:
+            self.test = t = None
+        return t
+
+    def out_test(self, mask, secs):
+        r = self.request("T", 0x2040, f"T {int(mask)} {int(secs)}", 60)
         return r if r else (False, "nessuna risposta dalla caldaia")
 
     def read(self, addr):
@@ -743,7 +782,15 @@ def state(user):
             "plevelTh": {k: logic.params.get(n) for k, n in (("full", "98"), ("low", "99"), ("empty", "100"))},
             "blocks": logic.blocks, "restart": {k: logic.restart.get(k) for k in ("pending", "tries", "cause")},
             "mailReady": CFG.has_section("smtp"), "ioNames": db.get("ioNames", {}),
-            "panel": [{"t": t, "addr": a, "data": d} for t, a, d in link.panel[-50:]][::-1], "counters": counters()}
+            "panel": [{"t": t, "addr": a, "data": d} for t, a, d in link.panel[-50:]][::-1], "counters": counters(),
+            "outTest": {"outputs": [{"mask": m, **{k: o[k] for k in ("name", "max", "cold")}} for m, o in OUT_TEST.items()],
+                        "coldFumi": COLD_FUMI,
+                        "active": test_state()}}
+
+
+def test_state():
+    t = link.test_active()
+    return {"mask": t["mask"], "left": max(0, int(t["until"] - time.time()))} if t else None
 
 
 def history(h):
@@ -1005,6 +1052,8 @@ def command(user, b):
     elif what == "onoff":
         if v not in (0, 1):
             return {"ok": False, "info": "Comando non valido."}
+        if v == 1 and link.test_active():
+            return {"ok": False, "info": "C'è un test delle uscite in corso: spegnilo prima di accendere la caldaia."}
         if v == 1 and logic.blocks:
             if not b.get("force"):
                 return {"ok": False, "blocked": True, "info": " ".join(x["text"] for x in logic.blocks.values())}
@@ -1021,6 +1070,8 @@ def command(user, b):
         ok, info = link.write(addr, wv)
         audit(user, label, old, "accesa" if v else "spenta", "OK" if ok else info)
         return {"ok": ok, "info": "Comando ricevuto dalla caldaia." if ok else info}
+    elif what == "outtest":
+        return out_test(user, v, b.get("secs"))
     elif what == "param":
         p = int(b.get("n", -1))
         if not 0 <= p < 0x6A or not 0 <= v <= 255:
@@ -1038,6 +1089,40 @@ def command(user, b):
     if ok and addr == 0x1C33:
         logic.now["setT"] = v
     return {"ok": ok, "info": "Fatto: la caldaia ha confermato." if ok else f"La caldaia non ha confermato ({info})."}
+
+
+def out_test(user, mask, secs):
+    """test uscite: accende UNA uscita per pochi secondi, solo a caldaia spenta; lo spegnimento a tempo lo fa l'agente sul router"""
+    t = link.test_active()
+    if mask == 0:
+        ok, info = link.out_test(0, 0)
+        if ok:
+            link.test = None
+        audit(user, "Test uscite", OUT_TEST.get(t["mask"], {}).get("name", "") if t else "", "spento", "OK" if ok else info)
+        return {"ok": ok, "info": "Uscite spente." if ok else f"La caldaia non ha confermato lo spegnimento ({info})."}
+    o = OUT_TEST.get(mask)
+    try:
+        secs = int(secs)
+    except (TypeError, ValueError):
+        secs = 0
+    if not o:
+        return {"ok": False, "info": "Uscita non valida: se ne prova una alla volta."}
+    if not 1 <= secs <= o["max"]:
+        return {"ok": False, "info": f"Durata non valida (1–{o['max']} secondi)."}
+    n = logic.now
+    if not (logic.last_sample and time.time() - logic.last_sample < OFFLINE_S):
+        return {"ok": False, "info": "La caldaia non è collegata."}
+    if n.get("status") != 0:
+        return {"ok": False, "info": "Il test si fa solo a caldaia spenta: aspetta che finisca lo spegnimento."}
+    if o["cold"] and (n.get("t3") is None or n["t3"] >= COLD_FUMI):
+        return {"ok": False, "info": f"Per {o['name'].lower()} la caldaia deve essere fredda (fumi sotto {COLD_FUMI} °C)."}
+    if t and t["until"] > time.time():
+        return {"ok": False, "info": f"È già in prova: {OUT_TEST.get(t['mask'], {}).get('name', '')}. Aspetta o premi «Spegni tutto»."}
+    ok, info = link.out_test(mask, secs)
+    if ok:
+        link.test = {"mask": mask, "until": time.time() + secs, "user": user}
+    audit(user, "Test uscite", "", f"{o['name']} per {secs} s", "OK" if ok else info)
+    return {"ok": ok, "info": f"{o['name']} accesa per {secs} secondi." if ok else f"La caldaia non ha confermato ({info}). Le uscite sono state spente."}
 
 
 def set_options(user, b):

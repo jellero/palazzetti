@@ -6,14 +6,22 @@
 --   W <ADDR> <val> OK|ERR <motivo> esito di una scrittura
 --   P <ADDR> <6 byte hex>          scrittura (tipo 0x01) fatta da un altro dispositivo sul bus, di solito il pannello
 --   I <messaggio>                  informazione
--- Comandi: righe nel file /tmp/fumis_cmd ("R 203C", "W 202A 5"), letto e cancellato a ogni giro.
+--   T <maschera> OK|ERR <motivo>   esito di un comando del test uscite (T 0 OK fine = spenta a tempo scaduto)
+-- Comandi: righe nel file /tmp/fumis_cmd ("R 203C", "W 202A 5", "T 8 10"), letto e cancellato a ogni giro.
+-- Test uscite: "T <maschera> <secondi>" accende UNA uscita (0x2040 = 01/02/04/08/10, livello 0x2042 = 150)
+--   e la spegne da solo (0x2040 = 0) allo scadere, al massimo dopo 300 s. All'avvio l'agente spegne
+--   un test rimasto acceso; se l'agente muore durante un test, un controllo in background lo spegne
+--   comunque dopo il tempo previsto ("lua fumis_agent.lua off").
 -- Scritture ammesse:
 --   202A potenza 1..5
 --   2044 accensione 2 / spegnimento 1 (la centralina esegue e riporta il registro a 0)
 --   1C00..1C69 parametri PAR0..PAR105, solo dentro i limiti LIMMIN (80A2+n) / LIMMAX (810C+n)
 --              che la centralina stessa dichiara, letti subito prima della scrittura
+--   2040 test uscite: 0 oppure un solo bit tra 01 e 10 (verificato con LabTools il 01/01/2027)
+--   2042 livello del test uscite: solo 150, il valore di LabTools
 local DEV = "/dev/ttyACM0"
 local CMDFILE = "/tmp/fumis_cmd"
+local OFFMODE = arg[1] == "off"
 local POLL = tonumber(arg[1]) or 15
 local REGS = { 0x200A, 0x201C, 0x2012, 0x2026, 0x202A, 0x2000, 0x203A, 0x203C, 0x2044, 0x209A, 0x1C30 }
 
@@ -112,6 +120,10 @@ end
 local function allowed(addr, v)
   if addr == 0x202A then return v >= 1 and v <= 5, "potenza 1..5" end
   if addr == 0x2044 then return v == 1 or v == 2, "solo 1 (spegni) o 2 (accendi)" end
+  if addr == 0x2040 then
+    return v == 0 or v == 0x01 or v == 0x02 or v == 0x04 or v == 0x08 or v == 0x10, "una sola uscita alla volta"
+  end
+  if addr == 0x2042 then return v == 150, "livello solo 150" end
   if addr >= 0x1C00 and addr <= 0x1C69 then
     local n = addr - 0x1C00
     local lo, e1 = readAddr(0x80A2 + n)
@@ -138,10 +150,51 @@ local function write(addr, v)
   return false, "valore non confermato"
 end
 
+-- test uscite: spegne tutto, riprovando finché la centralina conferma (al massimo ~10 tentativi)
+local function outputsOff()
+  for i = 1, 10 do
+    local ok, why = write(0x2040, 0)
+    if ok then return true, why end
+  end
+  return false, "spegnimento non confermato"
+end
+
+if OFFMODE then                    -- chiamato dal controllo in background se l'agente è morto durante un test
+  local ok, why = outputsOff()
+  os.exit(ok and 0 or 1)
+end
+
+local testUntil = nil
+local function outTest(mask, secs)
+  if mask == 0 then
+    local ok, why = outputsOff()
+    if ok then testUntil = nil end
+    return ok, why
+  end
+  if not secs or secs < 1 or secs > 300 then return false, "durata 1..300 s" end
+  local ok, why = allowed(0x2040, mask)
+  if not ok then return false, why end
+  ok, why = write(0x2042, 150)
+  if not ok then return false, "livello: " .. why end
+  testUntil = os.time() + secs           -- prima della scrittura: se la conferma manca, si spegne comunque a tempo
+  ok, why = write(0x2040, mask)
+  -- controllo indipendente: se questo agente non è più vivo allo scadere, spegne lo stesso
+  os.execute(string.format("(sleep %d; p=$(cat /tmp/fumis_agent.pid 2>/dev/null); "
+    .. "grep -q fumis_agent /proc/$p/cmdline 2>/dev/null || lua %s off) </dev/null >/dev/null 2>&1 &", secs + 20, arg[0]))
+  if not ok then outputsOff(); testUntil = nil end
+  return ok, why
+end
+
 local queue = {}
 local function command(line)
   local op, a, v = line:match("^(%a)%s+(%x+)%s*(%d*)")
   if not op then return end
+  if op == "T" then
+    local mask = tonumber(a)
+    local ok, why = outTest(mask, tonumber(v))
+    print(string.format("T %d %s %s", mask, ok and "OK" or "ERR", why))
+    return
+  end
   a = tonumber(a, 16)
   if op == "R" then queue[#queue + 1] = a
   elseif op == "W" and v ~= "" then
@@ -151,6 +204,13 @@ local function command(line)
 end
 
 print("I agente avviato, intervallo " .. POLL .. " s")
+do                                   -- un test rimasto acceso da un agente precedente viene spento subito
+  local d = readAddr(0x2040)
+  if d and d[1] ~= 0 then
+    local ok = outputsOff()
+    print(string.format("I test uscite %02x trovato acceso all'avvio: %s", d[1], ok and "spento" or "SPEGNIMENTO NON CONFERMATO"))
+  end
+end
 local nextPoll = 0
 while true do
   local now = os.time()
@@ -160,6 +220,11 @@ while true do
     for l in cf:lines() do lines[#lines + 1] = l end
     cf:close(); os.remove(CMDFILE)
     for _, l in ipairs(lines) do command(l) end
+  end
+  if testUntil and now >= testUntil then
+    local ok, why = outputsOff()
+    if ok then testUntil = nil end
+    print(string.format("T 0 %s fine %s", ok and "OK" or "ERR", why))
   end
   if now >= nextPoll then
     nextPoll = now + POLL
