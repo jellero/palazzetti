@@ -19,7 +19,7 @@
     "centralina": "Fumis (famiglia ALPHA)",
     "stato": "Probabile",
     "certezza": "media",
-    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box). La scheda ricambi Palazzetti citata elenca anche schede Micronova N100/O100: alcuni modelli (probabilmente vecchi) possono avere Micronova.",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento: cavo del pannello (RJ45 passante della scheda ESP32) o porta Connection Box (variante con presa RJ12 J3). La scheda ricambi Palazzetti citata elenca anche schede Micronova N100/O100: alcuni modelli (probabilmente vecchi) possono avere Micronova.",
     "fonti": [
       "https://github.com/Domochip/WPalaControl",
       "https://www.home-assistant.io/integrations/palazzetti/",
@@ -33,7 +33,7 @@
     "centralina": "Fumis (famiglia ALPHA)",
     "stato": "Probabile",
     "certezza": "media",
-    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box). Verificare la scheda: nella stessa scheda ricambi compaiono anche Micronova N100/O100.",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento: cavo del pannello (RJ45 passante della scheda ESP32) o porta Connection Box (variante con presa RJ12 J3). Verificare la scheda: nella stessa scheda ricambi compaiono anche Micronova N100/O100.",
     "fonti": [
       "https://github.com/Domochip/WPalaControl",
       "https://www.home-assistant.io/integrations/palazzetti/",
@@ -87,7 +87,7 @@
     "centralina": "Fumis",
     "stato": "Probabile",
     "certezza": "media",
-    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento: cavo del pannello (RJ45 passante della scheda ESP32) o porta Connection Box (variante con presa RJ12 J3).",
     "fonti": [
       "https://github.com/Domochip/WPalaControl",
       "https://www.home-assistant.io/integrations/palazzetti/"
@@ -100,7 +100,7 @@
     "centralina": "Fumis",
     "stato": "Probabile",
     "certezza": "media",
-    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box). TurboFonte compare anche tra le app Agua IOT: verificare la scheda.",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento: cavo del pannello (RJ45 passante della scheda ESP32) o porta Connection Box (variante con presa RJ12 J3). TurboFonte compare anche tra le app Agua IOT: verificare la scheda.",
     "fonti": [
       "https://github.com/Domochip/WPalaControl",
       "https://www.home-assistant.io/integrations/palazzetti/",
@@ -114,7 +114,7 @@
     "centralina": "Fumis",
     "stato": "Probabile",
     "certezza": "media",
-    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento: cavo del pannello (RJ45 passante della scheda ESP32) o porta Connection Box (variante con presa RJ12 J3).",
     "fonti": [
       "https://github.com/Domochip/WPalaControl",
       "https://www.home-assistant.io/integrations/palazzetti/"
@@ -127,7 +127,7 @@
     "centralina": "Fumis",
     "stato": "Probabile",
     "certezza": "media",
-    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento: cavo del pannello (RJ45 passante della scheda ESP32) o porta Connection Box (variante con presa RJ12 J3).",
     "fonti": [
       "https://github.com/Domochip/WPalaControl",
       "https://www.home-assistant.io/integrations/palazzetti/"
@@ -140,7 +140,7 @@
     "centralina": "Fumis",
     "stato": "Probabile",
     "certezza": "media",
-    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento: cavo del pannello (RJ45 passante della scheda ESP32) o porta Connection Box (variante con presa RJ12 J3).",
     "fonti": [
       "https://github.com/Domochip/WPalaControl",
       "https://www.home-assistant.io/integrations/palazzetti/"
@@ -203,7 +203,7 @@
     "centralina": "Micronova",
     "stato": "In sviluppo",
     "certezza": "alta",
-    "note": "Protocollo Micronova seriale: 1200 baud 8N2, una sola linea dati con livelli da adattare (optoisolatori), altro connettore; componente ESPHome provato su Extraflame Ketty Evo 2.0 e Ilary Top. Servono un adattatore diverso e un driver Micronova nell'agente. Total Control 2.0 usa un cloud diverso.",
+    "note": "Protocollo Micronova seriale: 1200 baud 8N2, una sola linea dati half-duplex con livelli da adattare (la scheda espone GND, 5 V, 20 V, DATA), altro connettore; componente ESPHome (che gira proprio su ESP32) provato su Extraflame Ketty Evo 2.0 e Ilary Top. Stesso ESP32, ma serve una variante dello stadio d'ingresso e un driver Micronova nel firmware. Total Control 2.0 usa un cloud diverso.",
     "fonti": [
       "https://esphome.io/components/micronova/",
       "https://lectronz.com/products/micronova-pellet-stove-controller",
@@ -388,7 +388,7 @@
     "centralina": "Elettronica MCZ Maestro",
     "stato": "In sviluppo",
     "certezza": "media",
-    "note": "Nessuna seriale documentata, ma canale Wi-Fi bidirezionale locale: il modulo Maestro espone un WebSocket (porta 81) con lettura stato e comandi, protocollo ricavato dalla community (maestrogateway). Servirebbe un driver WebSocket nell'agente invece dell'adattatore seriale; il formato cambia tra firmware.",
+    "note": "Nessuna seriale documentata, ma canale Wi-Fi bidirezionale locale: il modulo Maestro espone un WebSocket (porta 81) con lettura stato e comandi, protocollo ricavato dalla community (maestrogateway). L'ESP32 ci arriva via Wi-Fi senza cavi verso la stufa: serve solo un driver WebSocket nel firmware; il formato cambia tra firmware MCZ.",
     "fonti": [
       "https://github.com/Chibald/maestrogateway",
       "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
@@ -415,7 +415,7 @@
     "centralina": "Edilkamin (Leonardo)",
     "stato": "In sviluppo",
     "certezza": "bassa",
-    "note": "Scheda proprietaria senza protocollo seriale pubblico (la porta seriale è documentata solo come contatto on/off), ma canale bidirezionale via Bluetooth e API The Mind, ricavati nella libreria open source edilkamin.py. Servirebbe un driver Bluetooth (il router GL.iNet non ha BLE: serve un ponte, es. ESP32) e va verificato quanto funziona senza cloud.",
+    "note": "Scheda proprietaria senza protocollo seriale pubblico (la porta seriale è documentata solo come contatto on/off), ma canale bidirezionale via Bluetooth e API The Mind, ricavati nella libreria open source edilkamin.py. L'ESP32-S3 della nostra scheda ha già il Bluetooth LE: niente cavi, serve un driver BLE nel firmware. Da verificare se i comandi BLE funzionano senza il login al cloud The Mind.",
     "fonti": [
       "https://github.com/AndreMiras/edilkamin.py",
       "https://community.home-assistant.io/t/edilkamin-pellet-stove-controlled-with-the-mind/471872",
@@ -429,7 +429,7 @@
     "centralina": "Tiemme",
     "stato": "In sviluppo",
     "certezza": "media",
-    "note": "Protocollo ricavato (4heat-esphome): RS232 a 9600 baud su RJ11 6P4C (GND, RX, TX, VCC). Serve un adattatore RS232 invece del TTL e un driver dedicato. Alcune centraline Tiemme usano comandi AT e non funzionano.",
+    "note": "Protocollo ricavato (4heat-esphome): RS232 a 9600 baud su RJ11 6P4C (GND, RX, TX, VCC). Sulla scheda ESP32 serve una variante con transceiver RS232 (es. MAX3232) e presa RJ11, più un driver dedicato. Alcune centraline Tiemme usano comandi AT e non funzionano.",
     "fonti": [
       "https://github.com/leoshusar/4heat-esphome",
       "https://community.home-assistant.io/t/tiemme-4heat-stove-wifi-controller/374040"
@@ -442,7 +442,7 @@
     "centralina": "Duepi EVO",
     "stato": "In sviluppo",
     "certezza": "bassa",
-    "note": "Protocollo ricavato dall'app e dal modulo Wi-Fi (Duepi_EVO, ponte seriale su ESP); alcune stufe vogliono un comando iniziale. Nessuno dei marchi richiesti è confermato su Duepi.",
+    "note": "Protocollo ricavato dall'app e dal modulo Wi-Fi (Duepi_EVO, già usato con un ponte seriale su ESP); alcune stufe vogliono un comando iniziale. Livelli e connettore da misurare. Nessuno dei marchi richiesti è confermato su Duepi.",
     "fonti": [
       "https://github.com/aceindy/Duepi_EVO"
     ]

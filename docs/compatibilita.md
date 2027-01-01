@@ -15,13 +15,13 @@ Dal [bus e registri](bus-e-registri.md), dal [collegamento hardware](collegament
 | Frame | 11 byte `[tipo][8 dati][marcatore][checksum]`; tipi `0x00` poll, `0x01` scrittura, `0x02` lettura, `0x04` display; l'agente trasmette solo dopo un poll `0x00` |
 | Registri | `0x2000`–`0x20FF` stato/temperature/contatori, `0x1C00`+n parametri, `0x80A2`/`0x810C` limiti |
 
-Una stufa è «nostra» solo se ha **tutte** queste cose. Una centralina diversa (Micronova, Tiemme, Duepi, MCZ Maestro, Edilkamin) vuole un altro adattatore o ponte e un altro driver nell'agente: non basta cambiare cavo. La consideriamo comunque se ha un canale bidirezionale: seriale, RS485, Wi-Fi locale o radio/Bluetooth.
+Una stufa è «nostra» solo se ha **tutte** queste cose. Oggi il collegamento è fatto col router; il prodotto sarà la scheda ESP32 (vedi sotto). Una centralina diversa (Micronova, Tiemme, Duepi, MCZ Maestro, Edilkamin) vuole un altro driver e, se il collegamento è via cavo, una variante dello stadio d'ingresso: non basta cambiare cavo. La consideriamo comunque se ha un canale bidirezionale: seriale, RS485, Wi-Fi locale o radio/Bluetooth.
 
 ## Stati
 
 - **Compatibile**: stessa centralina Fumis e stesso bus, fonte affidabile o prova sul campo.
 - **Probabile**: stessa famiglia Fumis secondo fonti pubbliche; va provata sul campo prima di venderla come compatibile.
-- **In sviluppo**: altra centralina, ma con un canale bidirezionale (seriale TTL, RS232, RS485, Wi-Fi locale, Bluetooth/RF) e un protocollo documentato o ricavato dalla community; servono adattatore o ponte e un driver nuovi.
+- **In sviluppo**: altra centralina, ma con un canale bidirezionale (seriale TTL, RS232, RS485, Wi-Fi locale, Bluetooth/RF) e un protocollo documentato o ricavato dalla community; servono un driver nel firmware ESP32 e, per i cavi, una variante dello stadio d'ingresso.
 - **Non previsto**: nessun canale bidirezionale utilizzabile (solo cloud chiuso o solo contatto on/off). Al momento nessun marchio analizzato è in questo stato.
 
 Riepilogo: 1 compatibile, 14 probabili, 20 in sviluppo, 0 non previsti.
@@ -70,14 +70,17 @@ La colonna «Certezza» dice quanto è solida l'attribuzione della centralina, n
 
 ## Cosa servirebbe per le altre centraline
 
-| Centralina | Protocollo noto | Cosa cambia rispetto a oggi |
+Il dispositivo di riferimento è la **scheda ESP32 rev A** (ESP32‑S3 con Wi‑Fi e Bluetooth LE, in progettazione in `hardware/scheda-esp32/`): prende il posto di router, adattatore e sdoppiatore, ha il passante RJ45 centralina/pannello, la presa RJ12 opzionale per la porta Connection Box e uno stadio d'ingresso open drain tollerante ai 5 V. Per ogni centralina:
+
+| Centralina | Protocollo noto | Cosa cambia sulla scheda ESP32 |
 |---|---|---|
-| Fumis su porta Connection Box | stesso protocollo (libreria Domochip/Palazzetti) | connettore RJ11/RJ12 invece dello sdoppiatore sul cavo del pannello; verificare se anche lì la centralina manda i poll `0x00` a cui l'agente si aggancia; WPalaControl avverte che il cavo è incrociato o dritto secondo la versione |
-| Micronova | 1200 baud 8N2, una sola linea dati, lettura RAM/EEPROM per indirizzo ([ESPHome](https://esphome.io/components/micronova/)); indirizzi diversi tra schede | adattatore con optoisolatori e linea bidirezionale (la scheda espone GND, 5 V, 20 V, DATA), nuovo driver e nuova mappa registri per ogni famiglia di scheda |
-| Tiemme | RS232 9600 baud su RJ11 6P4C ([4heat-esphome](https://github.com/leoshusar/4heat-esphome)) | adattatore USB‑RS232 invece di TTL, nuovo driver; esclusi i modelli a comandi AT |
-| Duepi EVO | ricavato dall'app e dal modulo Wi-Fi ([Duepi_EVO](https://github.com/aceindy/Duepi_EVO)) | ponte seriale e driver nuovi; dati su porta e livelli da misurare |
-| MCZ Maestro | WebSocket locale del modulo Wi-Fi, porta 81 ([maestrogateway](https://github.com/Chibald/maestrogateway)) | niente adattatore: il router parla col modulo in rete locale; driver WebSocket nuovo, formato che cambia col firmware |
-| Edilkamin (The Mind) | Bluetooth e API ricavati ([edilkamin.py](https://github.com/AndreMiras/edilkamin.py)) | ponte Bluetooth (es. ESP32, il router non ha BLE) e driver nuovo; da verificare quanto funziona senza cloud |
+| Fumis su cavo del pannello | quello attuale | niente: è il caso di partenza |
+| Fumis su porta Connection Box | stesso protocollo (libreria Domochip/Palazzetti) | variante con J3 RJ12 montato; verificare piedinatura (cavo incrociato o dritto secondo WPalaControl) e se anche lì la centralina manda i poll `0x00` a cui il firmware si aggancia |
+| Micronova | 1200 baud 8N2, una sola linea dati, lettura RAM/EEPROM per indirizzo ([ESPHome](https://esphome.io/components/micronova/)); indirizzi diversi tra schede | stesso ESP32 (ESPHome lo fa già su ESP32); serve una variante dello stadio d'ingresso per la linea half-duplex (la scheda Micronova espone GND, 5 V, 20 V, DATA), altro connettore, driver e mappa registri per famiglia di scheda |
+| Tiemme | RS232 9600 baud su RJ11 6P4C ([4heat-esphome](https://github.com/leoshusar/4heat-esphome)) | variante con transceiver RS232 (es. MAX3232) e presa RJ11, driver nuovo; esclusi i modelli a comandi AT |
+| Duepi EVO | ricavato dall'app e dal modulo Wi-Fi ([Duepi_EVO](https://github.com/aceindy/Duepi_EVO)) | driver nuovo; livelli e connettore da misurare |
+| MCZ Maestro | WebSocket locale del modulo Wi-Fi, porta 81 ([maestrogateway](https://github.com/Chibald/maestrogateway)) | nessun cavo: l'ESP32 parla col modulo Maestro sulla Wi-Fi di casa; driver WebSocket nel firmware, formato che cambia col firmware MCZ |
+| Edilkamin (The Mind) | Bluetooth LE e API ricavati ([edilkamin.py](https://github.com/AndreMiras/edilkamin.py)) | nessun cavo: l'ESP32‑S3 ha già il BLE; driver BLE nel firmware; da verificare se funziona senza login al cloud |
 
 ## Cosa verificare col cliente prima della vendita
 
