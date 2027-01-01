@@ -201,6 +201,8 @@ td.iostate { white-space: normal; min-width: 80px; }
 .td-ctl { text-align: center; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .td-ctl .stepper { justify-content: center; }
 .td-ctl .onoff { font-size: 18px; line-height: 1.35; }
+.td-ctl .onoff { flex-direction: column; gap: 2px; }
+.td-ctl .onoff .td-line { display: inline-flex; align-items: center; gap: 8px; }
 .td-ctl .onoff .dot { flex: none; }
 .td-ctl label { margin: 18px 0 6px; }
 .td-select { position: relative; max-width: 340px; margin: 0 auto; }
@@ -358,7 +360,7 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
       </div>
 
       <div class="set-card">
-        <h3>🌡️ Termostato tado°</h3>
+        <h3 style="text-align:center">🌡️ Termostato tado°</h3>
         <div id="tadoCtl" class="hidden td-ctl">
           <div class="onoff" id="tdNow"></div>
           <div class="stepper"><button id="tdMinus" aria-label="Diminuisci">−</button><div class="val num" id="tdVal"></div><button id="tdPlus" aria-label="Aumenta">+</button></div>

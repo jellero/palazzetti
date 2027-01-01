@@ -84,8 +84,8 @@ function renderTadoCtl() {
   if (tdDraft == null) tdDraft = r.target ?? 20;
   const ov = r.overlay;
   const end = ov ? (ov.until === "MANUAL" ? "finché non torni al programma" : ov.expiry ? "fino alle " + fmtDay(isoT(ov.expiry)) : "") : "";
-  $("#tdNow").innerHTML = `<span class="dot" style="background:var(${r.power === "OFF" ? "--text-2" : "--good"})"></span>` +
-    `<span>${r.power === "OFF" ? "tado° spento" : `tado° chiede ${nf(r.target, 1)} °C`}<br><small class="muted" style="font-weight:500">${r.manual ? `manuale, ${esc(end)}` : "segue il programma"}</small></span>`;
+  $("#tdNow").innerHTML = `<span class="td-line"><span class="dot" style="background:var(${r.power === "OFF" ? "--text-2" : "--good"})"></span>` +
+    `${r.power === "OFF" ? "tado° spento" : `tado° chiede ${nf(r.target, 1)} °C`}</span><small class="muted" style="font-weight:500">${r.manual ? `manuale, ${esc(end)}` : "segue il programma"}</small>`;
   $("#tdResume").disabled = !r.manual;
   tdShow();
 }
