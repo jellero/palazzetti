@@ -192,7 +192,12 @@ class TadoPoller:
                              "battery": x.get("batteryState"), "pairing": x.get("inPairingMode")} for x in devs]
             d["devices_t"] = time.time()
             self._save()
-        zs = self.api.get(p + "/zoneStates").get("zoneStates") or {}
+        self.read_rooms()
+
+    def read_rooms(self):
+        """Legge lo stato delle stanze (1 richiesta) e aggiorna la cache."""
+        d = self.data
+        zs = self.api.get(f"homes/{d['home']}/zoneStates").get("zoneStates") or {}
         names = {str(z["id"]): z["name"] for z in d.get("zones", [])}
         rooms = []
         for zid, st in zs.items():
@@ -207,6 +212,10 @@ class TadoPoller:
                           "power": sett.get("power"), "target": (sett.get("temperature") or {}).get("celsius"),
                           "heating": act.get("percentage"), "mode": st.get("tadoMode"),
                           "manual": bool(ov), "link": (st.get("link") or {}).get("state"),
+                          "overlay": {"power": (ov.get("setting") or {}).get("power"),
+                                      "temp": ((ov.get("setting") or {}).get("temperature") or {}).get("celsius"),
+                                      "until": (ov.get("termination") or {}).get("typeSkillBasedApp"),
+                                      "expiry": (ov.get("termination") or {}).get("projectedExpiry")} if ov else None,
                           "next": {"start": nxt.get("start"),
                                    "temp": (((nxt.get("setting") or {}).get("temperature")) or {}).get("celsius"),
                                    "power": (nxt.get("setting") or {}).get("power")} if nxt else None})
@@ -242,6 +251,66 @@ class TadoPoller:
                     self.error = f"lettura non riuscita: {e}"
                     log("tado:", e)
             time.sleep(max(30, wait))
+
+    # ---------------------------------------------------------------- comandi (approvati dall'utente il 01/01/2027)
+    TEMP_MIN, TEMP_MAX = 5.0, 25.0
+    UNTIL = {"next": "NEXT_TIME_BLOCK", "timer": "TIMER", "manual": "MANUAL"}
+
+    def command(self, user, b):
+        """b: {"action": "set"|"off"|"resume", "temp": 20.5, "until": "next"|"timer"|"manual", "minutes": 60}.
+        Scrive su tado°, rilegge subito lo stato e verifica che tado° riporti quanto chiesto."""
+        d = self.data
+        rooms = d.get("rooms") or []
+        if not d.get("home") or not rooms:
+            return {"ok": False, "info": "tado° non ancora letto: riprova tra qualche minuto."}
+        zone = rooms[0]["id"]
+        act = b.get("action")
+        until = self.UNTIL.get(b.get("until", "next"))
+        if until is None:
+            return {"ok": False, "info": "Durata non valida."}
+        minutes = None
+        if until == "TIMER":
+            try:
+                minutes = int(b.get("minutes"))
+            except (TypeError, ValueError):
+                minutes = 0
+            if not 5 <= minutes <= 720:
+                return {"ok": False, "info": "La durata va da 5 minuti a 12 ore."}
+        old = rooms[0]
+        old_txt = ("spento" if old.get("power") == "OFF" else f"{old.get('target')} °C") + \
+                  (" (manuale)" if old.get("manual") else " (programma)")
+        try:
+            if act == "set":
+                try:
+                    temp = round(float(b.get("temp")) * 2) / 2     # passi di 0,5 °C
+                except (TypeError, ValueError):
+                    return {"ok": False, "info": "Temperatura non valida."}
+                if not self.TEMP_MIN <= temp <= self.TEMP_MAX:
+                    return {"ok": False, "info": f"La temperatura va da {self.TEMP_MIN:g} a {self.TEMP_MAX:g} °C."}
+                self.api.set_overlay(d["home"], zone, temp, until, minutes)
+                new_txt, check = f"{temp:g} °C", lambda r: r["manual"] and r["power"] == "ON" and r["target"] == temp
+            elif act == "off":
+                self.api.set_overlay(d["home"], zone, None, until, minutes)
+                new_txt, check = "spento", lambda r: r["manual"] and r["power"] == "OFF"
+            elif act == "resume":
+                self.api.resume_schedule(d["home"], zone)
+                new_txt, check = "torna al programma", lambda r: not r["manual"]
+            else:
+                return {"ok": False, "info": "Comando non valido."}
+            if act != "resume":
+                new_txt += {"NEXT_TIME_BLOCK": " fino al prossimo cambio del programma",
+                            "TIMER": f" per {minutes} min", "MANUAL": " finché non torni al programma"}[until]
+            self.read_rooms()
+            r = next((x for x in self.data.get("rooms", []) if x["id"] == zone), {})
+            ok = bool(r) and check(r)
+            self.error = None
+        except (tado.TadoError, ValueError) as e:
+            audit(user, "tado°", old_txt, locals().get("new_txt", act), f"ERRORE: {e}")
+            return {"ok": False, "info": f"tado° non ha accettato il comando: {e}"}
+        audit(user, "tado°", old_txt, new_txt, "OK, confermato da tado°" if ok else "inviato, ma tado° riporta altro")
+        log("tado: comando", act, "da", user, "->", "ok" if ok else "non confermato")
+        return {"ok": ok, "info": "Fatto: tado° lo conferma." if ok else
+                "Comando inviato, ma rileggendo tado° non riporta ancora l'impostazione chiesta."}
 
     def public(self):
         d = self.data
@@ -875,6 +944,8 @@ class H(http.server.BaseHTTPRequestHandler):
             db.put("ioNames", names)
             audit(user, f"Nome {key}", old, name or "(predefinito)", "OK")
             return self.send_json({"ok": True})
+        if u == "/api/tado":
+            return self.send_json(tadop.command(user, b))
         if u == "/api/readparams":
             return self.send_json({"ok": True, "n": logic.read_params()})
         return self.send_json({"error": "non trovato"}, 404)

@@ -73,6 +73,40 @@ function tadoTile() {
     <div class="s">${esc(target)}${r.link && r.link !== "ONLINE" ? " · ⚠️ termostato non collegato" : ""}</div>
     <div class="s" style="font-size:12px">${stale ? "⚠️ " : ""}letto ${t.roomsAt ? fmtDay(Math.floor(t.roomsAt)) : "—"}${r.tempAt ? " · misura delle " + fmtT(isoT(r.tempAt)) : ""}</div></div>`;
 }
+let tdDraft = null, tdBusy = false;
+const tdUntilTxt = v => v === "next" ? "fino al prossimo cambio del programma" : v === "manual" ? "finché non torni al programma" : `per ${fmtDur(+v * 60)}`;
+const tdUntilBody = v => v === "next" || v === "manual" ? { until: v } : { until: "timer", minutes: +v };
+function tdShow() { $("#tdVal").textContent = tdDraft == null ? "—" : nf(tdDraft, 1) + " °C"; }
+function renderTadoCtl() {
+  const t = D.tado || {}, r = tdRoom();
+  $("#tadoCtl").classList.toggle("hidden", !(t.enabled && t.connected && r));
+  if (!r) return;
+  if (tdDraft == null) tdDraft = r.target ?? 20;
+  const ov = r.overlay;
+  const end = ov ? (ov.until === "MANUAL" ? "finché non torni al programma" : ov.expiry ? "fino alle " + fmtDay(isoT(ov.expiry)) : "") : "";
+  $("#tdNow").innerHTML = `<span class="dot" style="background:var(${r.power === "OFF" ? "--text-2" : "--good"})"></span>` +
+    (r.power === "OFF" ? "tado° spento" : `tado° chiede ${nf(r.target, 1)} °C`) + (r.manual ? ` · manuale ${esc(end)}` : " · da programma");
+  $("#tdResume").disabled = !r.manual;
+  tdShow();
+}
+async function tdSend(body) {
+  if (tdBusy) return; tdBusy = true;
+  toast("Invio a tado°…", 2500);
+  try { const r = await api("/api/tado", body); toast(r.info || (r.ok ? "Fatto" : "Non riuscito"), 5000); await load(); }
+  catch (e) { toast("Errore: " + e.message, 5000); }
+  finally { tdBusy = false; }
+}
+const TD_WARN = "tado° comanda la caldaia con il contatto del termostato: può accenderla o spegnerla.";
+$("#tdMinus").onclick = () => { tdDraft = Math.max(5, (tdDraft ?? 20) - 0.5); tdShow(); };
+$("#tdPlus").onclick = () => { tdDraft = Math.min(25, (tdDraft ?? 20) + 0.5); tdShow(); };
+$("#tdSet").onclick = () => { const u = $("#tdUntil").value, r = tdRoom() || {};
+  ask("Cambiare la temperatura di tado°?", `${r.power === "OFF" ? "spento" : nf(r.target, 1) + " °C"} → ${nf(tdDraft, 1)} °C`, `${tdUntilTxt(u)}. ${TD_WARN}`,
+    () => tdSend({ action: "set", temp: tdDraft, ...tdUntilBody(u) })); };
+$("#tdOff").onclick = () => { const u = $("#tdUntil").value;
+  ask("Spegnere tado°?", "→ spento", `${tdUntilTxt(u)}. Con tado° spento il termostato non chiede calore e la caldaia si spegne.`,
+    () => tdSend({ action: "off", ...tdUntilBody(u) })); };
+$("#tdResume").onclick = () => ask("Tornare al programma orario?", "manuale → programma", `tado° riprende il programma orario. ${TD_WARN}`,
+  () => tdSend({ action: "resume" }));
 function renderTado() {
   const box = $("#tadoBox"); if (!box) return;
   const t = D.tado || {};
@@ -82,7 +116,6 @@ function renderTado() {
   const sch = Object.values(t.schedule || {})[0];
     const blocks = sch ? sch.blocks.map(b => `<tr><td>${esc(TD_DAY[b.day] || b.day)}</td><td class="num">${b.start}–${b.end === "00:00" ? "24:00" : b.end}</td><td class="r num">${b.power === "OFF" ? "spento" : nf(b.temp, 1) + " °C"}</td></tr>`).join("") : "";
   box.innerHTML = `
-    <p class="muted" style="margin:0 0 10px">Solo lettura: da qui non si cambia niente su tado°. Per modificare usa l'app tado°.</p>
     ${!t.connected ? `<p><b>Non collegato.</b> Sul server: <code>sudo -u caldaia python3 /opt/caldaia/app.py tado-accedi</code></p>` : ""}
     ${t.error && t.connected ? `<p style="color:var(--warning)">⚠️ ${esc(t.error)}</p>` : ""}
     ${r ? `<div class="techgrid" style="margin-bottom:12px">
@@ -101,7 +134,7 @@ function renderAll() {
   const off = $("#offline");
   off.classList.toggle("hidden", !!D.now.online);
   off.textContent = D.now.t ? `⚠️ Nessun dato dalla caldaia dalle ${fmtDay(D.now.t)}: valori non aggiornati.` : "⚠️ In attesa dei primi dati dalla caldaia…";
-  renderHome(); renderAvvisi(); renderSettings(); renderTado();
+  renderHome(); renderAvvisi(); renderSettings(); renderTado(); renderTadoCtl();
 }
 
 /* ---------- ADESSO ---------- */
