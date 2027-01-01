@@ -288,10 +288,14 @@ function renderHistTable(pts) {
 const SEVNAME = { critical: "Allarme", warning: "Da controllare", info: "Informazione" };
 const ICON = { dp: "🔥", t3drop: "🔥", status: "🔥", power: "⚙️", gap: "📶", offline: "📶", online: "📶", alarm: "🚨", flame: "🪣", off: "⏸️", power_cut: "⚡", restart: "🔁", restart_block: "⛔", ash: "🧹" };
 $("#avTab").onclick = e => { const t = e.target.dataset.t; if (!t) return; segOn("#avTab", e.target); $("#avOggi").classList.toggle("hidden", t !== "oggi"); $("#avGuida").classList.toggle("hidden", t !== "guida"); };
+$("#clearEvents").onclick = () => ask("Cancella notifiche", "Tutti gli avvisi e gli allarmi mostrati finora spariscono dall'elenco",
+  "Restano salvati per le analisi. Se la caldaia è ancora in allarme, lo vedi comunque nella pagina «Adesso».",
+  async () => { const r = await api("/api/events/clear", {}); toast(r.ok ? "Notifiche cancellate" : (r.info || "Non riuscito")); load(); }, "Cancella");
 function renderAvvisi() {
   const day = Date.now() / 1000 - 86400;
   const crit = D.events.filter(e => e.sev === "critical" && e.t > day);
   const badge = $("#badge"); badge.textContent = crit.length || ""; badge.classList.toggle("hidden", !crit.length);
+  $("#clearEvents").disabled = !D.events.length;
   const groups = {};
   D.events.filter(e => e.t > day).forEach(e => { (groups[e.title] = groups[e.title] || []).push(e); });
   const drops = D.events.filter(e => e.kind === "t3drop" && e.t > day).length;
