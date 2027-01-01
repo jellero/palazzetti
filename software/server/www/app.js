@@ -58,11 +58,50 @@ $("#nav").onclick = e => {
 };
 function segOn(sel, btn) { document.querySelectorAll(sel + " button").forEach(b => b.classList.toggle("on", b === btn)); }
 function toast(msg, ms = 3000) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
+/* ---------- tado° (sola lettura) ---------- */
+const TD_DAY = { MONDAY_TO_SUNDAY: "Tutti i giorni", MONDAY_TO_FRIDAY: "Lunedì–venerdì", SATURDAY: "Sabato", SUNDAY: "Domenica", MONDAY: "Lunedì", TUESDAY: "Martedì", WEDNESDAY: "Mercoledì", THURSDAY: "Giovedì", FRIDAY: "Venerdì" };
+const TD_DEV = { IB01: "Internet Bridge", RU01: "Termostato Intelligente", RU02: "Termostato Intelligente", BU01: "Ricevitore estensione", BR02: "Ricevitore wireless", VA01: "Testina termostatica", VA02: "Testina termostatica", WR02: "Sensore temperatura" };
+const isoT = s => s ? Math.floor(Date.parse(s) / 1000) : null;
+const tdRoom = () => ((D.tado || {}).rooms || [])[0];
+function tadoTile() {
+  const t = D.tado || {}, r = tdRoom();
+  if (!t.enabled) return "";
+  if (!r) return `<div class="tile"><div class="k">🌡️ Termostato tado°</div><div class="v" style="font-size:22px">${t.connected ? "In attesa" : "Non collegato"}</div><div class="s">${esc(t.error || "prima lettura in corso")}</div></div>`;
+  const stale = t.roomsAt && Date.now() / 1000 - t.roomsAt > (t.interval || 20) * 60 * 2.5;
+  const target = r.power === "OFF" ? "riscaldamento spento" : r.target != null ? `chiede ${nf(r.target, 1)} °C${r.manual ? " (manuale)" : ""}` : "—";
+  return `<div class="tile"><div class="k">🌡️ Termostato tado°</div><div class="v num">${nf(r.temp, 1)}<small> °C</small>${r.hum != null ? `<small style="margin-left:10px">💧 ${nf(r.hum)} %</small>` : ""}</div>
+    <div class="s">${esc(target)}${r.link && r.link !== "ONLINE" ? " · ⚠️ termostato non collegato" : ""}</div>
+    <div class="s" style="font-size:12px">${stale ? "⚠️ " : ""}letto ${t.roomsAt ? fmtDay(Math.floor(t.roomsAt)) : "—"}${r.tempAt ? " · misura delle " + fmtT(isoT(r.tempAt)) : ""}</div></div>`;
+}
+function renderTado() {
+  const box = $("#tadoBox"); if (!box) return;
+  const t = D.tado || {};
+  if (!t.enabled) { box.innerHTML = `<p class="muted">Integrazione disattivata nella configurazione del server.</p>`; return; }
+  const r = tdRoom();
+  const devs = (t.devices || []).map(d => `<tr><td>${esc(TD_DEV[d.type] || d.type)}</td><td>${d.online ? "🟢 collegato" : "🔴 non collegato"}${d.since ? `<div class="muted" style="font-size:12px">dal ${fmtDay(isoT(d.since))}</div>` : ""}</td><td>${d.battery ? (d.battery === "NORMAL" ? "buone" : "⚠️ " + esc(d.battery)) : "—"}</td><td class="num">${esc(d.fw || "—")}</td><td>${d.pairing ? "attivo" : d.type && d.type.startsWith("IB") ? "no" : ""}</td></tr>`).join("");
+  const sch = Object.values(t.schedule || {})[0];
+    const blocks = sch ? sch.blocks.map(b => `<tr><td>${esc(TD_DAY[b.day] || b.day)}</td><td class="num">${b.start}–${b.end === "00:00" ? "24:00" : b.end}</td><td class="r num">${b.power === "OFF" ? "spento" : nf(b.temp, 1) + " °C"}</td></tr>`).join("") : "";
+  box.innerHTML = `
+    <p class="muted" style="margin:0 0 10px">Solo lettura: da qui non si cambia niente su tado°. Per modificare usa l'app tado°.</p>
+    ${!t.connected ? `<p><b>Non collegato.</b> Sul server: <code>sudo -u caldaia python3 /opt/caldaia/app.py tado-accedi</code></p>` : ""}
+    ${t.error && t.connected ? `<p style="color:var(--warning)">⚠️ ${esc(t.error)}</p>` : ""}
+    ${r ? `<div class="techgrid" style="margin-bottom:12px">
+      <div><span>Stanza</span>${esc(r.name)}</div>
+      <div><span>Temperatura / umidità</span>${nf(r.temp, 1)} °C / ${r.hum != null ? nf(r.hum) + " %" : "—"}</div>
+      <div><span>Impostazione</span>${r.power === "OFF" ? "spento" : nf(r.target, 1) + " °C"}${r.manual ? " · manuale" : " · da programma"}</div>
+      <div><span>Richiesta di calore tado°</span>${r.heating != null ? nf(r.heating) + " %" : "—"}</div>
+      <div><span>Casa / fuori casa</span>${r.mode === "AWAY" ? "fuori casa" : r.mode === "HOME" ? "in casa" : esc(r.mode || "—")}</div>
+      <div><span>Prossimo cambio</span>${r.next && r.next.start ? fmtDay(isoT(r.next.start)) + " → " + (r.next.power === "OFF" ? "spento" : nf(r.next.temp, 1) + " °C") : "—"}</div>
+    </div>` : ""}
+    ${devs ? `<div style="font-weight:600;margin:6px 0">Dispositivi</div><div class="tablewrap" style="margin-bottom:12px"><table><thead><tr><th>Dispositivo</th><th>Stato</th><th>Batterie</th><th>Firmware</th><th>Abbinamento</th></tr></thead><tbody>${devs}</tbody></table></div>` : ""}
+    ${blocks ? `<div style="font-weight:600;margin:6px 0">Programma orario</div><div class="tablewrap" style="margin-bottom:12px;max-height:360px"><table><thead><tr><th>Giorni</th><th>Orario</th><th class="r">Temperatura</th></tr></thead><tbody>${blocks}</tbody></table></div>` : ""}
+    <p class="muted" style="font-size:13px;margin:0">Lettura ogni ${t.interval || 20} minuti (dispositivi ogni 6 ore, programma una volta al giorno) per restare sotto il limite di tado° di 100 richieste al giorno · oggi ${t.usedToday ?? 0} di ${t.maxPerDay ?? "—"}${t.rate && t.rate.rimaste != null ? ` · tado° ne conta ancora ${t.rate.rimaste}` : ""}.</p>`;
+}
 function renderAll() {
   const off = $("#offline");
   off.classList.toggle("hidden", !!D.now.online);
   off.textContent = D.now.t ? `⚠️ Nessun dato dalla caldaia dalle ${fmtDay(D.now.t)}: valori non aggiornati.` : "⚠️ In attesa dei primi dati dalla caldaia…";
-  renderHome(); renderAvvisi(); renderSettings();
+  renderHome(); renderAvvisi(); renderSettings(); renderTado();
 }
 
 /* ---------- ADESSO ---------- */
@@ -107,6 +146,7 @@ function renderHome() {
         const tot = `oggi ${fmtDur(r.todayS || 0)} di lavoro in tutto`;
         if (!r.onSince) return `<div class="v" style="font-size:22px">Spenta</div><div class="s">${tot}</div>`;
         return `<div class="v num">${r.onSinceExact ? "" : "<small>oltre </small>"}${fmtDur(now - r.onSince)}</div><div class="s">${r.onSinceExact ? fmtWhen(r.onSince) : "da prima che l'app iniziasse a registrare"} · ${tot}</div>`; })()}</div>
+      ${tadoTile()}
       <div class="tile"><div class="k">🏠 Stanza</div><div class="v num">${nf(n.t5, 1)}<small> °C</small></div><div class="s">sonda ambiente</div></div>
       <div class="tile"><div class="k">🌡️ Termostato</div>${n.thermo == null ? `<div class="v" style="font-size:22px">In verifica</div><div class="s">l'app sta imparando a leggerlo</div>` : `<div class="v" style="font-size:22px">${n.thermo ? "Chiede calore" : "Soddisfatto"}</div><div class="s">${n.thermo ? "la caldaia deve scaldare" : "la casa è in temperatura"}</div>`}</div>
       <div class="tile"><div class="k">🪵 Pellet</div>${D.pelletRate != null ? `<div class="v num">${nf(D.pelletRate, 1)}<small> kg/ora</small></div><div class="s">media delle ultime ore</div>` : `<div class="v" style="font-size:22px">Sto misurando</div><div class="s">serve almeno un'ora di dati</div>`}</div>
