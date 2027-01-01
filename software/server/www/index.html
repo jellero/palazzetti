@@ -317,6 +317,20 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
     </section>
 
     <section id="v-impostazioni" class="hidden">
+      <div class="set-card" id="assistCard">
+        <h3>🆘 Richiedi assistenza</h3>
+        <p class="muted" style="margin:0 0 6px">Hai un problema? Manda al tecnico o all'installatore un link via email per entrare nell'app senza password. Il link scade da solo; puoi anche revocarlo prima.</p>
+        <p class="muted" style="margin:0 0 10px;font-size:14px">Il tecnico vede tutto e può cambiare parametri, provare le uscite, accendere e spegnere. Non può cambiare l'email delle notifiche né creare altri link. Ogni sua modifica finisce nel registro con il suo nome.</p>
+        <label for="asMail">Email del tecnico</label>
+        <input type="email" id="asMail" placeholder="tecnico@esempio.it" autocomplete="off">
+        <label for="asNote">Nota per il tecnico (facoltativa)</label>
+        <input type="text" id="asNote" maxlength="200" placeholder="es. la fiamma cala dopo un'ora">
+        <label>Per quanto tempo</label>
+        <div class="seg" id="asHours"></div>
+        <button class="btn primary" id="asSend" style="margin-top:12px">Richiedi assistenza</button>
+        <div id="asList" style="margin-top:12px"></div>
+      </div>
+
       <div class="set-card" id="installCard">
         <h3>📲 App sul telefono</h3>
         <p class="muted" id="installTxt" style="margin:0 0 10px"></p>
@@ -380,20 +394,6 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
             <li>ha già finito i tentativi.</li>
           </ul>
         </div>
-      </div>
-
-      <div class="set-card" id="assistCard">
-        <h3>🛠️ Assistenza da un tecnico</h3>
-        <p class="muted" style="margin:0 0 6px">Manda a un tecnico o a un installatore un link per entrare nell'app senza password. Il link scade da solo; puoi anche revocarlo prima.</p>
-        <p class="muted" style="margin:0 0 10px;font-size:14px">Il tecnico vede tutto e può cambiare parametri, provare le uscite, accendere e spegnere. Non può cambiare l'email delle notifiche né creare altri link. Ogni sua modifica finisce nel registro con il suo nome.</p>
-        <label for="asMail">Email del tecnico</label>
-        <input type="email" id="asMail" placeholder="tecnico@esempio.it" autocomplete="off">
-        <label for="asNote">Nota per il tecnico (facoltativa)</label>
-        <input type="text" id="asNote" maxlength="200" placeholder="es. la fiamma cala dopo un'ora">
-        <label>Per quanto tempo</label>
-        <div class="seg" id="asHours"></div>
-        <button class="btn primary" id="asSend" style="margin-top:12px">Invia link di assistenza</button>
-        <div id="asList" style="margin-top:12px"></div>
       </div>
 
       <div class="set-card" id="mailCard">

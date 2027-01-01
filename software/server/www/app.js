@@ -416,7 +416,7 @@ $("#asHours").onclick = e => { const h = +e.target.dataset.h; if (h) { asHours =
 $("#asSend").onclick = () => {
   const email = $("#asMail").value.trim(), note = $("#asNote").value.trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("Scrivi l'email del tecnico"); $("#asMail").focus(); return; }
-  ask("Inviare il link di assistenza?", `${email} · ${hTxt(asHours)}`, "Chi riceve il link può entrare nell'app e modificare la caldaia fino alla scadenza. Mandalo solo a chi ti fidi.", async () => {
+  ask("Richiedere assistenza?", `${email} · ${hTxt(asHours)}`, "Chi riceve il link può entrare nell'app e modificare la caldaia fino alla scadenza. Mandalo solo a chi ti fidi.", async () => {
     $("#asSend").disabled = true; toast("Invio in corso…", 3000);
     try { const r = await api("/api/support/create", { email, note, hours: asHours }); toast(r.info || (r.ok ? "Inviato" : "Non riuscito"), 6000); if (r.ok) { $("#asMail").value = ""; $("#asNote").value = ""; } await load(); }
     finally { $("#asSend").disabled = false; }
