@@ -147,6 +147,8 @@ class TadoPoller:
         self.data = db.get("tado", {}) or {}
         self.error = None
         self.token_mtime = None
+        self.kick = threading.Event()        # lettura anticipata: il contatto del termostato sulla caldaia è cambiato
+        self.wait = self.interval
 
     def _tok_mtime(self):
         try:
@@ -159,6 +161,22 @@ class TadoPoller:
 
     def _age(self, k):
         return time.time() - self.data.get(k + "_t", 0)
+
+    FAST = 5 * 60          # lettura più frequente possibile
+    RESERVE = 10           # richieste tenute da parte per i comandi e i dispositivi
+
+    def next_wait(self):
+        """Distribuisce le richieste rimaste fino a mezzanotte: di mattina ogni ~20 minuti,
+        più spesso se ne avanzano (mai meno di 5 minuti, mai più di `interval`)."""
+        lt = time.localtime()
+        left_s = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1)) - time.time()
+        left = self.api.max_per_day - self.api.used_today() - self.RESERVE
+        r = (self.api.rate or {}).get("rimaste")
+        if r is not None and str(r).isdigit():
+            left = min(left, int(r) - self.RESERVE)
+        if left <= 0:
+            return self.interval
+        return int(min(self.interval, max(self.FAST, left_s / left)))
 
     def step(self):
         d = self.data
@@ -225,20 +243,22 @@ class TadoPoller:
     def run(self):
         if not self.enabled:
             return
+        forced = False
         while True:
-            wait = self.interval
+            wait = self.next_wait()
             mt = self._tok_mtime()
             if mt is None:
                 self.error = "non collegato: sul server esegui  python3 app.py tado-accedi"
                 wait = 300
             elif self.error and self.error.startswith("accesso") and mt == self.token_mtime:
                 wait = 300                       # aspetta un nuovo accesso prima di riprovare
-            elif self._age("rooms") < self.interval - 30:
-                wait = self.interval - self._age("rooms")     # dati in cache ancora freschi (es. dopo un riavvio)
+            elif not forced and self._age("rooms") < wait - 30:
+                wait -= self._age("rooms")       # dati in cache ancora freschi (es. dopo un riavvio)
             else:
                 try:
                     self.step()
                     self.error = None
+                    wait = self.next_wait()
                 except tado.NeedLogin as e:
                     self.error, self.token_mtime = f"accesso scaduto: {e}", mt
                     log("tado:", e)
@@ -250,7 +270,12 @@ class TadoPoller:
                 except Exception as e:           # rete, 5xx: riprova al giro dopo
                     self.error = f"lettura non riuscita: {e}"
                     log("tado:", e)
-            time.sleep(max(30, wait))
+            self.wait = max(30, wait)
+            forced = False
+            if self.kick.wait(self.wait):        # il contatto del termostato sulla caldaia è cambiato
+                self.kick.clear()
+                time.sleep(20)                   # lascia a tado° il tempo di aggiornare il suo stato
+                forced = self._age("rooms") >= 4 * 60 and not (self.error or "").startswith("tado° risponde 429")
 
     # ---------------------------------------------------------------- comandi (approvati dall'utente il 01/01/2027)
     TEMP_MIN, TEMP_MAX = 5.0, 25.0
@@ -318,7 +343,7 @@ class TadoPoller:
                 "home": d.get("homeName"), "rooms": d.get("rooms", []), "roomsAt": d.get("rooms_t"),
                 "devices": d.get("devices", []), "devicesAt": d.get("devices_t"),
                 "schedule": d.get("schedule", {}), "scheduleAt": d.get("zones_t"),
-                "interval": self.interval // 60, "usedToday": self.api.used_today(),
+                "interval": round(self.wait / 60), "usedToday": self.api.used_today(),
                 "maxPerDay": self.api.max_per_day, "rate": self.api.rate}
 
 
@@ -589,6 +614,8 @@ class Logic:
             self.offline_sent = False
             self.event("online", "info", "Di nuovo collegata", f"I dati sono tornati dopo {gap // 60} minuti.")
         self.last_sample = t
+        if (self.now or {}).get("thermo") is not None and n.get("thermo") is not None and self.now["thermo"] != n["thermo"]:
+            tadop.kick.set()                     # il termostato ha cambiato idea: rileggi subito tado°
         self.now = n
         db.q("INSERT OR REPLACE INTO samples(t,status,t1,t2,t3,t5,dp,rpm,pwr,setp,pellet,io,plevel,dpt) "
              "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",

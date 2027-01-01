@@ -67,7 +67,7 @@ function tadoTile() {
   const t = D.tado || {}, r = tdRoom();
   if (!t.enabled) return "";
   if (!r) return `<div class="tile"><div class="k">🌡️ Termostato tado°</div><div class="v" style="font-size:22px">${t.connected ? "In attesa" : "Non collegato"}</div><div class="s">${esc(t.error || "prima lettura in corso")}</div></div>`;
-  const stale = t.roomsAt && Date.now() / 1000 - t.roomsAt > (t.interval || 20) * 60 * 2.5;
+  const stale = t.roomsAt && Date.now() / 1000 - t.roomsAt > 50 * 60;
   const target = r.power === "OFF" ? "riscaldamento spento" : r.target != null ? `chiede ${nf(r.target, 1)} °C${r.manual ? " (manuale)" : ""}` : "—";
   return `<div class="tile"><div class="k">🌡️ Termostato tado°</div><div class="v num">${nf(r.temp, 1)}<small> °C</small>${r.hum != null ? `<small style="margin-left:10px">💧 ${nf(r.hum)} %</small>` : ""}</div>
     <div class="s">${esc(target)}${r.link && r.link !== "ONLINE" ? " · ⚠️ termostato non collegato" : ""}</div>
@@ -128,7 +128,7 @@ function renderTado() {
     </div>` : ""}
     ${devs ? `<div style="font-weight:600;margin:6px 0">Dispositivi</div><div class="tablewrap" style="margin-bottom:12px"><table><thead><tr><th>Dispositivo</th><th>Stato</th><th>Batterie</th><th>Firmware</th><th>Abbinamento</th></tr></thead><tbody>${devs}</tbody></table></div>` : ""}
     ${blocks ? `<div style="font-weight:600;margin:6px 0">Programma orario</div><div class="tablewrap" style="margin-bottom:12px;max-height:360px"><table><thead><tr><th>Giorni</th><th>Orario</th><th class="r">Temperatura</th></tr></thead><tbody>${blocks}</tbody></table></div>` : ""}
-    <p class="muted" style="font-size:13px;margin:0">Lettura ogni ${t.interval || 20} minuti (dispositivi ogni 6 ore, programma una volta al giorno) per restare sotto il limite di tado° di 100 richieste al giorno · oggi ${t.usedToday ?? 0} di ${t.maxPerDay ?? "—"}${t.rate && t.rate.rimaste != null ? ` · tado° ne conta ancora ${t.rate.rimaste}` : ""}.</p>`;
+    <p class="muted" style="font-size:13px;margin:0">Prossima lettura tra circa ${t.interval || 20} minuti: più spesso quando avanzano richieste, e subito quando il termostato accende o spegne la caldaia (dispositivi ogni 6 ore, programma una volta al giorno) per restare sotto il limite di tado° di 100 richieste al giorno · oggi ${t.usedToday ?? 0} di ${t.maxPerDay ?? "—"}${t.rate && t.rate.rimaste != null ? ` · tado° ne conta ancora ${t.rate.rimaste}` : ""}.</p>`;
 }
 function renderAll() {
   const off = $("#offline");
@@ -532,6 +532,37 @@ function renderAudit() {
       : `<tr><td colspan="6" class="muted">Nessuna modifica.</td></tr>`) + `</tbody>`;
 }
 let onYes = null, onNo = null;
+/* ---------- installa come app ---------- */
+let installEvt = null;
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isMobile = isIOS || /android|mobile/i.test(navigator.userAgent);
+const INSTALL_HOW = isIOS
+  ? "In Safari tocca il pulsante Condividi (il quadrato con la freccia in su), poi «Aggiungi alla schermata Home» e «Aggiungi»."
+  : "Apri il menu del browser (i tre puntini ⋮) e scegli «Installa app» oppure «Aggiungi a schermata Home».";
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; renderInstall(); });
+addEventListener("appinstalled", () => { installEvt = null; localStorage.setItem("installHide", "1"); renderInstall(); toast("App installata: la trovi tra le app del telefono", 5000); });
+function renderInstall() {
+  const inst = isStandalone();
+  $("#installBar").classList.toggle("hidden", inst || localStorage.getItem("installHide") === "1" || !(installEvt || isMobile));
+  $("#installTxt").textContent = inst ? "✓ Stai già usando l'app installata."
+    : installEvt ? "Installa «Caldaia»: avrai l'icona sul telefono e si aprirà a schermo intero, come un'app."
+    : "Per avere l'icona sul telefono. " + INSTALL_HOW;
+  $("#installBtn").classList.toggle("hidden", inst);
+}
+async function doInstall() {
+  if (installEvt) {
+    const e = installEvt; installEvt = null;
+    e.prompt();
+    const r = await e.userChoice.catch(() => ({}));
+    if (r.outcome !== "accepted") installEvt = null;
+    renderInstall();
+  } else ask("Installa l'app", isIOS ? "iPhone / iPad" : "Dal menu del browser", INSTALL_HOW, null, "Ho capito");
+}
+$("#installGo").onclick = doInstall;
+$("#installBtn").onclick = doInstall;
+$("#installNo").onclick = () => { localStorage.setItem("installHide", "1"); renderInstall(); toast("Puoi installarla quando vuoi da Impostazioni"); };
+renderInstall();
 function ask(title, change, note, fn, yesLabel = "Conferma", noFn = null) {
   $("#cTitle").textContent = title; $("#cChange").textContent = change;
   $("#cNote").textContent = note || "";
