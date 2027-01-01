@@ -7,9 +7,12 @@
 
 Solo libreria standard di Python.
 Gestione utenti:  python3 app.py adduser NOME   |   python3 app.py deluser NOME   |   python3 app.py users
+tado°:            python3 app.py tado-accedi   (accesso con codice dispositivo; poi solo letture)
 """
 import configparser, email.message, getpass, hashlib, hmac, http.server, json, os, queue, re
 import secrets, smtplib, sqlite3, ssl, subprocess, sys, threading, time, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tado  # noqa: E402  client tado° in sola lettura
 
 ETC = os.environ.get("CALDAIA_ETC", "/etc/caldaia")
 VAR = os.environ.get("CALDAIA_VAR", "/var/lib/caldaia")
@@ -123,6 +126,134 @@ def hash_pw(pw, salt=None):
 def check_pw(pw, stored):
     salt, h = stored.split("$")
     return hmac.compare_digest(hash_pw(pw, bytes.fromhex(salt)), stored)
+
+
+# ------------------------------------------------------------------ tado° (sola lettura)
+class TadoPoller:
+    """Legge il termostato tado° ogni `interval_min` minuti, tenendo le richieste sotto il limite giornaliero.
+
+    Il token di aggiornamento sta in VAR/tado/token.json (mai nel repo). Accesso: python3 app.py tado-accedi
+    Costo al giorno con i valori predefiniti: 72 letture delle stanze (ogni 20 min) + 4 dei dispositivi (ogni 6 ore)
+    + 3 per stanze e programma orario (una volta al giorno) + 1 per trovare la casa = circa 80 su 100.
+    """
+    DEV_EVERY = 6 * 3600
+    SCHED_EVERY = 24 * 3600
+
+    def __init__(self):
+        c = CFG["tado"] if CFG.has_section("tado") else {}
+        self.interval = max(15, int(c.get("interval_min", "20"))) * 60
+        self.enabled = str(c.get("enabled", "yes")).lower() not in ("no", "0", "false")
+        self.api = tado.Tado(os.path.join(VAR, "tado"), max_per_day=int(c.get("max_per_day", "85")), log=log)
+        self.data = db.get("tado", {}) or {}
+        self.error = None
+        self.token_mtime = None
+
+    def _tok_mtime(self):
+        try:
+            return os.path.getmtime(self.api.token_path)
+        except OSError:
+            return None
+
+    def _save(self):
+        db.put("tado", self.data)
+
+    def _age(self, k):
+        return time.time() - self.data.get(k + "_t", 0)
+
+    def step(self):
+        d = self.data
+        if not d.get("home"):
+            me = self.api.get("me")
+            d["home"] = (me.get("homes") or [{}])[0].get("id")
+            d["homeName"] = (me.get("homes") or [{}])[0].get("name")
+            self._save()
+        p = f"homes/{d['home']}"
+        if self._age("zones") >= self.SCHED_EVERY:
+            zones = self.api.get(p + "/zones")
+            d["zones"] = [{"id": z.get("id"), "name": z.get("name"), "type": z.get("type")} for z in zones]
+            d["zones_t"] = time.time()
+            sched = {}
+            for z in [z for z in d["zones"] if z["type"] == "HEATING"][:1]:   # una sola stanza: la casa ha un termostato
+                tt = self.api.get(f"{p}/zones/{z['id']}/schedule/activeTimetable")
+                blocks = self.api.get(f"{p}/zones/{z['id']}/schedule/timetables/{tt.get('id')}/blocks")
+                sched[str(z["id"])] = {"timetable": tt.get("type"), "blocks": [
+                    {"day": b.get("dayType"), "start": b.get("start"), "end": b.get("end"),
+                     "power": (b.get("setting") or {}).get("power"),
+                     "temp": ((b.get("setting") or {}).get("temperature") or {}).get("celsius"),
+                     "geo": b.get("geolocationOverride")} for b in blocks]}
+            d["schedule"] = sched
+            self._save()
+        if self._age("devices") >= self.DEV_EVERY:
+            devs = self.api.get(p + "/devices")
+            d["devices"] = [{"type": x.get("deviceType"), "serial": x.get("shortSerialNo") or x.get("serialNo"),
+                             "fw": x.get("currentFwVersion"),
+                             "online": (x.get("connectionState") or {}).get("value"),
+                             "since": (x.get("connectionState") or {}).get("timestamp"),
+                             "battery": x.get("batteryState"), "pairing": x.get("inPairingMode")} for x in devs]
+            d["devices_t"] = time.time()
+            self._save()
+        zs = self.api.get(p + "/zoneStates").get("zoneStates") or {}
+        names = {str(z["id"]): z["name"] for z in d.get("zones", [])}
+        rooms = []
+        for zid, st in zs.items():
+            sd, sett = st.get("sensorDataPoints") or {}, st.get("setting") or {}
+            act = (st.get("activityDataPoints") or {}).get("heatingPower") or {}
+            ov = st.get("overlay") or {}
+            nxt = st.get("nextScheduleChange") or {}
+            rooms.append({"id": zid, "name": names.get(zid, f"Zona {zid}"),
+                          "temp": (sd.get("insideTemperature") or {}).get("celsius"),
+                          "tempAt": (sd.get("insideTemperature") or {}).get("timestamp"),
+                          "hum": (sd.get("humidity") or {}).get("percentage"),
+                          "power": sett.get("power"), "target": (sett.get("temperature") or {}).get("celsius"),
+                          "heating": act.get("percentage"), "mode": st.get("tadoMode"),
+                          "manual": bool(ov), "link": (st.get("link") or {}).get("state"),
+                          "next": {"start": nxt.get("start"),
+                                   "temp": (((nxt.get("setting") or {}).get("temperature")) or {}).get("celsius"),
+                                   "power": (nxt.get("setting") or {}).get("power")} if nxt else None})
+        d["rooms"], d["rooms_t"] = rooms, time.time()
+        self._save()
+
+    def run(self):
+        if not self.enabled:
+            return
+        while True:
+            wait = self.interval
+            mt = self._tok_mtime()
+            if mt is None:
+                self.error = "non collegato: sul server esegui  python3 app.py tado-accedi"
+                wait = 300
+            elif self.error and self.error.startswith("accesso") and mt == self.token_mtime:
+                wait = 300                       # aspetta un nuovo accesso prima di riprovare
+            elif self._age("rooms") < self.interval - 30:
+                wait = self.interval - self._age("rooms")     # dati in cache ancora freschi (es. dopo un riavvio)
+            else:
+                try:
+                    self.step()
+                    self.error = None
+                except tado.NeedLogin as e:
+                    self.error, self.token_mtime = f"accesso scaduto: {e}", mt
+                    log("tado:", e)
+                except tado.QuotaExceeded as e:
+                    self.error = str(e)
+                    log("tado:", e)
+                    lt = time.localtime()
+                    wait = max(600, time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 5, 0, 0, 0, -1)) - time.time())
+                except Exception as e:           # rete, 5xx: riprova al giro dopo
+                    self.error = f"lettura non riuscita: {e}"
+                    log("tado:", e)
+            time.sleep(max(30, wait))
+
+    def public(self):
+        d = self.data
+        return {"enabled": self.enabled, "connected": self._tok_mtime() is not None, "error": self.error,
+                "home": d.get("homeName"), "rooms": d.get("rooms", []), "roomsAt": d.get("rooms_t"),
+                "devices": d.get("devices", []), "devicesAt": d.get("devices_t"),
+                "schedule": d.get("schedule", {}), "scheduleAt": d.get("zones_t"),
+                "interval": self.interval // 60, "usedToday": self.api.used_today(),
+                "maxPerDay": self.api.max_per_day, "rate": self.api.rate}
+
+
+tadop = TadoPoller()
 
 
 # ------------------------------------------------------------------ email
@@ -785,7 +916,8 @@ def state(user):
             "panel": [{"t": t, "addr": a, "data": d} for t, a, d in link.panel[-50:]][::-1], "counters": counters(),
             "outTest": {"outputs": [{"mask": m, **{k: o[k] for k in ("name", "max", "cold")}} for m, o in OUT_TEST.items()],
                         "coldFumi": COLD_FUMI,
-                        "active": test_state()}}
+                        "active": test_state()},
+            "tado": tadop.public()}
 
 
 def test_state():
@@ -1188,6 +1320,11 @@ def cli():
         print("Utente rimosso.")
     elif cmd == "users":
         print("\n".join(r[0] for r in db.q("SELECT name FROM users")) or "(nessun utente)")
+    elif cmd == "tado-accedi":            # da eseguire come utente caldaia: sudo -u caldaia python3 app.py tado-accedi
+        f = tadop.api.start_login()
+        print(f"Apri {f['link']} e conferma con il tuo account tado° (codice {f['codice']}). In attesa...", flush=True)
+        tadop.api.wait_login(f)
+        print("Accesso tado° riuscito: il servizio inizia a leggere entro 5 minuti.")
 
 
 def main():
@@ -1197,6 +1334,7 @@ def main():
     threading.Thread(target=logic.watchdog, daemon=True).start()
     threading.Thread(target=scanner, daemon=True).start()
     threading.Thread(target=thinner, daemon=True).start()
+    threading.Thread(target=tadop.run, daemon=True).start()
 
     def first_params():
         time.sleep(60)
