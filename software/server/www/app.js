@@ -391,8 +391,37 @@ function renderSettings() {
   $("#mailTest").onclick = async () => { const r = await api("/api/testmail", {}); toast(r.ok ? "Email inviata: controlla la posta" : r.info, 5000); };
   const rm = o.readMode || "precisa";
   document.querySelectorAll("[data-rm]").forEach(b => { b.classList.toggle("on", b.dataset.rm === rm); b.onclick = () => b.dataset.rm !== rm && saveOpt({ readMode: b.dataset.rm }, "Frequenza cambiata: la lettura riparte tra pochi secondi"); });
-  renderAsh(); if (!document.querySelector("#pTable input:focus")) renderParamTable(); renderAudit(); renderIO();
+  renderAsh(); if (!document.querySelector("#pTable input:focus")) renderParamTable(); renderAudit(); renderIO(); renderAssist();
 }
+/* ---------- link di assistenza per il tecnico ---------- */
+let asHours = 24;
+const hTxt = h => h < 24 ? `${h} ore` : h === 24 ? "24 ore" : `${h / 24} giorni`;
+function renderAssist() {
+  const tech = !!D.tech;
+  $("#assistCard").classList.toggle("hidden", tech);
+  $("#mailCard").classList.toggle("hidden", tech);
+  $("#techBar").classList.toggle("hidden", !tech); renderInstall();
+  if (tech) { $("#techBar").innerHTML = `<span>🛠️ Accesso per l'assistenza${D.techUntil ? ", valido fino al " + esc(fmtDay(D.techUntil)) : ""}. Ogni modifica viene registrata.</span>`; return; }
+  $("#asHours").innerHTML = (D.assistHours || [2, 24, 72]).map(h => `<button data-h="${h}" class="${h === asHours ? "on" : ""}">${hTxt(h)}</button>`).join("");
+  const act = (D.support || []).filter(s => s.state === "attivo"), old = (D.support || []).filter(s => s.state !== "attivo").slice(0, 5);
+  $("#asList").innerHTML = (act.length ? `<div style="font-weight:600;margin-bottom:4px">Link attivi</div>` : "") +
+    act.map(s => `<div class="as-row"><div><b>${esc(s.email)}</b><div class="muted">fino al ${esc(fmtDay(s.exp))} · ${s.used ? `usato ${s.used} ${s.used === 1 ? "volta" : "volte"}` : "non ancora aperto"}${s.note ? " · " + esc(s.note) : ""}</div></div><button class="btn small" data-rev="${s.id}">Revoca</button></div>`).join("") +
+    (old.length ? `<details style="margin-top:8px"><summary class="muted">Link passati</summary>${old.map(s => `<div class="as-row"><div>${esc(s.email)}<div class="muted">${esc(s.state)} · creato il ${esc(fmtDay(s.created))}</div></div></div>`).join("")}</details>` : "");
+  document.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => {
+    const s = act.find(x => x.id === +b.dataset.rev);
+    ask("Revocare il link?", s.email, "Il tecnico esce subito dall'app e il link non funziona più.", async () => { const r = await api("/api/support/revoke", { id: s.id }); toast(r.info || "Fatto", 4000); load(); }, "Revoca");
+  });
+}
+$("#asHours").onclick = e => { const h = +e.target.dataset.h; if (h) { asHours = h; renderAssist(); } };
+$("#asSend").onclick = () => {
+  const email = $("#asMail").value.trim(), note = $("#asNote").value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast("Scrivi l'email del tecnico"); $("#asMail").focus(); return; }
+  ask("Inviare il link di assistenza?", `${email} · ${hTxt(asHours)}`, "Chi riceve il link può entrare nell'app e modificare la caldaia fino alla scadenza. Mandalo solo a chi ti fidi.", async () => {
+    $("#asSend").disabled = true; toast("Invio in corso…", 3000);
+    try { const r = await api("/api/support/create", { email, note, hours: asHours }); toast(r.info || (r.ok ? "Inviato" : "Non riuscito"), 6000); if (r.ok) { $("#asMail").value = ""; $("#asNote").value = ""; } await load(); }
+    finally { $("#asSend").disabled = false; }
+  }, "Invia");
+};
 async function saveOpt(obj, msg = "Salvato") { const r = await api("/api/options", obj); toast(r.ok ? msg : r.info); load(); }
 function showT() { $("#tVal").textContent = (tDraft ?? "—") + " °C"; $("#tSave").classList.toggle("hidden", tDraft === D.now.setT); }
 $("#tMinus").onclick = () => { tDraft = Math.max(60, tDraft - 1); showT(); };
@@ -544,7 +573,7 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = 
 addEventListener("appinstalled", () => { installEvt = null; localStorage.setItem("installHide", "1"); renderInstall(); toast("App installata: la trovi tra le app del telefono", 5000); });
 function renderInstall() {
   const inst = isStandalone();
-  $("#installBar").classList.toggle("hidden", inst || localStorage.getItem("installHide") === "1" || !(installEvt || isMobile));
+  $("#installBar").classList.toggle("hidden", inst || D.tech || localStorage.getItem("installHide") === "1" || !(installEvt || isMobile));
   $("#installTxt").textContent = inst ? "✓ Stai già usando l'app installata."
     : installEvt ? "Installa «Caldaia»: avrai l'icona sul telefono e si aprirà a schermo intero, come un'app."
     : "Per avere l'icona sul telefono. " + INSTALL_HOW;
@@ -570,7 +599,17 @@ function ask(title, change, note, fn, yesLabel = "Conferma", noFn = null) {
 }
 $("#cNo").onclick = () => { $("#confirm").close(); onNo && onNo(); };
 $("#cYes").onclick = () => { $("#confirm").close(); onYes && onYes(); };
-showApp().catch(() => {});
+(async () => {          // arrivo da un link di assistenza: entra senza password
+  const tok = new URLSearchParams(location.search).get("assist");
+  if (tok) {
+    history.replaceState(null, "", "/");
+    try {
+      const r = await api("/api/support/enter", { token: tok });
+      if (!r.ok) { showLogin(); $("#loginErr").textContent = r.error || "Link non valido."; return; }
+    } catch (e) { showLogin(); $("#loginErr").textContent = "Server non raggiungibile."; return; }
+  }
+  showApp().catch(() => {});
+})();
 
 /* analisi: cali di fiamma, potenze, ingressi e uscite, registri che cambiano */
 let AN = null, anAt = 0;
