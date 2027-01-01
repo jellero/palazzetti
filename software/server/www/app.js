@@ -135,10 +135,10 @@ function renderHome() {
       <div><span>Accensioni</span>${nf(c.ignitions)}</div>
       <div><span>Accensioni fallite</span>${nf(c.ignFail)}</div>
       <div><span>Surriscaldamenti</span>${nf(c.overTemp)}</div>
-      <div><span>Tempo a fiamma accesa</span>${d(c.heatMin)}</div>
-      <div><span>Tempo in potenza</span>${d(c.powerMin)}</div>
-      <div><span>Dall'ultima manutenzione</span>${d(c.serviceMin)}</div>
-      <div><span>Con corrente</span>${d(c.onMin)}</div></div>
+      <div><span>Tempo a fiamma accesa</span>${d(c.heatMin)}<div class="muted" style="font-size:12px">ore in cui ha scaldato</div></div>
+      <div><span>Tempo in funzione</span>${d(c.powerMin)}<div class="muted" style="font-size:12px">comprese accensione e spegnimento</div></div>
+      <div><span>Dall'ultima manutenzione</span>${d(c.serviceMin)}<div class="muted" style="font-size:12px">ore di fiamma dall’ultimo azzeramento del tecnico</div></div>
+      </div>
       <p class="muted" style="font-size:12px;margin:0 0 12px">Letti dalla centralina; il significato viene dal codice pubblico Palazzetti. Se sono bassi, la centralina è stata azzerata di recente (per esempio in manutenzione).</p>`; })()}</details>`;
   const c = $("#clearSim"); if (c) c.onclick = () => { preview = null; renderAll(); };
   const u = $("#unblock"); if (u) u.onclick = () => ask("Hai controllato?", "✔", "Conferma solo se hai svuotato il braciere o il cassetto e la caldaia è a posto. Il riavvio automatico tornerà attivo.", async () => { for (const k of v.unblock) await api("/api/unblock", { key: k }); load(); });
