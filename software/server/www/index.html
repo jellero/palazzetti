@@ -91,8 +91,9 @@ details.tech summary { cursor: pointer; padding: 10px 0; color: var(--text-2); }
 
 /* charts */
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
-.seg button { border: 0; background: none; padding: 8px 14px; cursor: pointer; color: var(--text-2); }
+.seg { display: inline-flex; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; scrollbar-width: none; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 8px 14px; cursor: pointer; color: var(--text-2); white-space: nowrap; flex: none; }
+@media (max-width: 480px) { .seg button { padding: 8px 10px; } }
 .seg button.on { background: var(--accent); color: var(--accent-text); }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 12px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 10px; min-width: 0; }
@@ -135,10 +136,12 @@ tr.pdetail td { background: var(--band); white-space: normal; }
 .phelp p { margin: 6px 0; max-width: 70ch; line-height: 1.45; }
 .pmeta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--text-2); margin: 8px 0; }
 .warnline { color: var(--text); border-left: 3px solid var(--warning); padding-left: 8px; }
-.legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-2); margin: 2px 0 4px; }
-.legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .anh { margin: 14px 0 4px; font-size: 15px; }
 .ancauses { margin: 4px 0 10px; padding-left: 18px; }
+.testbox { border: 1px solid var(--line); border-left: 4px solid var(--warning); border-radius: 10px; padding: 10px 14px; margin: 6px 0 14px; background: var(--surface-2); }
+.testbox h4 { margin: 0 0 4px; font-size: 15px; }
+.testbox p, .testbox ol { margin: 4px 0; font-size: 14px; }
+.testbox ol { padding-left: 20px; }
 .btn.small { padding: 4px 10px; font-size: 13px; }
 .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px dashed var(--text-2); color: var(--text-2); }
 .group-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; }
@@ -226,11 +229,27 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
 
     <section id="v-andamento" class="hidden">
       <div class="toolbar">
-        <div class="seg" id="range"><button data-h="1">Ultima ora</button><button data-h="3" class="on">3 ore</button><button data-h="0">Oggi</button><button data-h="24">24 ore</button></div>
-        <div class="seg" id="viewmode"><button data-m="chart" class="on">Grafici</button><button data-m="table">Tabella</button></div>
+        <div class="seg" id="range"><button data-h="1">1 ora</button><button data-h="3" class="on">3 ore</button><button data-h="0">Oggi</button><button data-h="24">24 ore</button><button data-h="72">3 giorni</button><button data-h="168">7 giorni</button></div>
+        <div class="seg" id="viewmode"><button data-m="chart" class="on">Grafici</button><button data-m="table">Tabella</button><button data-m="analysis">Analisi</button></div>
       </div>
       <div id="histCharts" class="charts"></div>
       <div id="histTable" class="tablewrap hidden"></div>
+      <div id="anBox" class="card hidden" style="padding:14px 16px">
+        <h3>Analisi della fiamma e dei dati</h3>
+        <div class="sub">calcolata sul periodo scelto qui sopra</div>
+        <h4 class="anh">Cali di fiamma per potenza</h4>
+        <p class="muted" style="font-size:14px">Un calo è quando i fumi scendono di almeno 30 °C in meno di tre minuti.</p>
+        <div class="tablewrap" style="margin-bottom:10px"><table id="anPower"></table></div>
+        <h4 class="anh">Cosa succede prima dei cali</h4>
+        <ul id="anCauses" class="ancauses"></ul>
+        <div class="tablewrap" style="margin-bottom:14px;max-height:460px"><table id="anDrops"></table></div>
+        <h4 class="anh">Attività di ingressi e uscite</h4>
+        <div class="tablewrap" style="margin-bottom:14px"><table id="anIO"></table></div>
+        <h4 class="anh">Tutti i valori che cambiano</h4>
+        <p class="muted" style="font-size:14px" id="anRegsNote"></p>
+        <p class="muted" style="font-size:13px">«Segue i fumi»: vicino a 1 sale e scende con i fumi, vicino a −1 fa il contrario. «Vicino ai cali»: quante volte in più cambia nel minuto attorno a un calo rispetto al solito.</p>
+        <div class="tablewrap" style="margin-bottom:14px;max-height:460px"><table id="anRegs"></table></div>
+      </div>
     </section>
 
     <section id="v-avvisi" class="hidden">
@@ -297,27 +316,21 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
         <div class="toolbar" style="margin-top:4px"><label class="sw"><input type="checkbox" id="editParams"><span></span></label><span>Abilita modifiche</span><button class="btn" id="reloadParams" style="margin-left:auto">Rileggi dalla caldaia</button></div>
         <div class="tablewrap" style="margin-bottom:14px"><table id="pTable"></table></div>
       </details>
-      <details class="tech" id="anBox">
-        <summary>Analisi della fiamma e dei dati</summary>
-        <div class="seg" id="anRange" style="margin:6px 0 12px"><button data-h="6">6 ore</button><button data-h="24" class="on">24 ore</button><button data-h="72">3 giorni</button><button data-h="168">7 giorni</button></div>
-        <h4 class="anh">Cali di fiamma per potenza</h4>
-        <p class="muted" style="font-size:14px">Un calo è quando i fumi scendono di almeno 30 °C in meno di tre minuti.</p>
-        <div class="tablewrap" style="margin-bottom:10px"><table id="anPower"></table></div>
-        <h4 class="anh">Cosa succede prima dei cali</h4>
-        <ul id="anCauses" class="ancauses"></ul>
-        <div class="tablewrap" style="margin-bottom:14px"><table id="anDrops"></table></div>
-        <h4 class="anh">Attività di ingressi e uscite</h4>
-        <div class="tablewrap" style="margin-bottom:14px"><table id="anIO"></table></div>
-        <h4 class="anh">Tutti i valori che cambiano</h4>
-        <p class="muted" style="font-size:14px" id="anRegsNote"></p>
-        <p class="muted" style="font-size:13px">«Segue i fumi»: vicino a 1 sale e scende con i fumi, vicino a −1 fa il contrario. «Vicino ai cali»: quante volte in più cambia nel minuto attorno a un calo rispetto al solito.</p>
-        <div class="tablewrap" style="margin-bottom:14px"><table id="anRegs"></table></div>
-      </details>
       <details class="tech">
-        <summary>Ingressi e uscite</summary>
-        <p class="muted" style="font-size:14px">Lo stato è letto dalla caldaia ogni 20 secondi. I nomi vengono da una tabella Fumis e da quello che si è visto su questa caldaia: puoi cambiarli con «Rinomina».</p>
+        <summary>Ingressi, uscite e test delle uscite</summary>
+        <div class="testbox">
+          <h4>🔧 Test delle uscite (accendere un'uscita per N secondi)</h4>
+          <p><b>Non ancora disponibile.</b> Il comando che la centralina Fumis usa per il test delle uscite non è scritto in nessun manuale né nel codice Palazzetti pubblico, e provare comandi a caso sulla caldaia non è sicuro. Si può ricavare una volta sola dal pannello:</p>
+          <ol>
+            <li>caldaia spenta e fredda;</li>
+            <li>dal pannello entra nel menu tecnico e avvia il test delle uscite;</li>
+            <li>accendi e spegni le uscite una alla volta, lasciando qualche secondo tra una e l'altra.</li>
+          </ol>
+          <p>L'app registra qui sotto ogni comando che il pannello manda, anche se il servizio viene riavviato, e nella tabella sopra vedi quale uscita si accende. Con quei comandi aggiungo i pulsanti «Prova per N secondi».</p>
+        </div>
+        <p class="muted" style="font-size:14px">Stato letto dalla caldaia ogni 20 secondi. I nomi vengono da una tabella Fumis e da quello che si è visto su questa caldaia: puoi cambiarli con «Rinomina».</p>
         <div class="tablewrap" style="margin-bottom:10px"><table id="ioTable"></table></div>
-        <p class="muted" style="font-size:14px"><b>Comandare le uscite.</b> Non è ancora possibile: il registro che la centralina usa per il test delle uscite non è documentato. Per trovarlo, a caldaia spenta e fredda, entra nel menu tecnico del pannello e prova le uscite una alla volta: qui sotto compaiono i comandi che il pannello manda alla caldaia.</p>
+        <h4 class="anh">Comandi mandati dal pannello</h4>
         <div class="tablewrap" style="margin-bottom:14px"><table id="panelLog"></table></div>
       </details>
       <details class="tech">

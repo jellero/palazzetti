@@ -3,7 +3,7 @@ const D = { now: {}, series: [], events: [], params: [], audit: [], opts: {}, as
 const $ = s => document.querySelector(s);
 const fmtT = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const pFill = cm => { const t = D.plevelTh || {}; if (cm == null || !t.full || !t.empty || t.empty <= t.full) return null; return Math.max(0, Math.min(100, Math.round((t.empty - cm) / (t.empty - t.full) * 100))); };
-const fmtDur = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+const fmtDur = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`; };
 const fmtWhen = t => { const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString(); return (today ? "dalle " : "dal " + d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " alle ") + fmtT(t); };
 const fmtTs = t => new Date(t * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const fmtDay = t => { const d = new Date(t * 1000), today = new Date(); return d.toDateString() === today.toDateString() ? fmtT(t) : d.toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " " + fmtT(t); };
@@ -123,8 +123,20 @@ function renderHome() {
       <div><span>Ventola fumi</span>${nf(n.rpm)} giri/min</div>
       <div><span>Coclea</span>${nf(n.feeder_s, 1)} s</div>
       <div><span>Contatore pellet</span>${nf(n.pellet)}</div>
-      <div><span>Ingressi 0x203C</span>${esc(n.io ?? "—")}</div>
-    </div></details>`;
+      <div><span>Sensore serbatoio</span>${n.plevel ?? "—"} cm dal pellet</div>
+      <div><span>Uscite accese</span>${(() => { const b = (n.io || "").split(" ").map(h => parseInt(h, 16)); return IO.filter(x => x.kind === "out" && b[x.byte] & x.bit).map(x => esc(ioName(x.key).replace(/^o0\d · /, ""))).join(", ") || "nessuna"; })()}</div>
+      <div><span>Ingressi/uscite 0x203C</span>${esc(n.io ?? "—")}</div>
+    </div>${(() => { const c = D.counters; if (!c) return "";
+      const d = m => m == null ? "—" : fmtDur(m * 60);
+      return `<div style="font-weight:600;font-size:14px;margin-top:4px">Contatori della centralina</div><div class="techgrid">
+      <div><span>Accensioni</span>${nf(c.ignitions)}</div>
+      <div><span>Accensioni fallite</span>${nf(c.ignFail)}</div>
+      <div><span>Surriscaldamenti</span>${nf(c.overTemp)}</div>
+      <div><span>Tempo a fiamma accesa</span>${d(c.heatMin)}</div>
+      <div><span>Tempo in potenza</span>${d(c.powerMin)}</div>
+      <div><span>Dall'ultima manutenzione</span>${d(c.serviceMin)}</div>
+      <div><span>Con corrente</span>${d(c.onMin)}</div></div>
+      <p class="muted" style="font-size:12px;margin:0 0 12px">Letti dalla centralina; il significato viene dal codice pubblico Palazzetti. Se sono bassi, la centralina è stata azzerata di recente (per esempio in manutenzione).</p>`; })()}</details>`;
   const c = $("#clearSim"); if (c) c.onclick = () => { preview = null; renderAll(); };
   const u = $("#unblock"); if (u) u.onclick = () => ask("Hai controllato?", "✔", "Conferma solo se hai svuotato il braciere o il cassetto e la caldaia è a posto. Il riavvio automatico tornerà attivo.", async () => { for (const k of v.unblock) await api("/api/unblock", { key: k }); load(); });
 }
@@ -142,11 +154,13 @@ let rangeH = 3, viewMode = "chart";
 $("#range").onclick = e => { if (e.target.dataset.h == null) return; rangeH = +e.target.dataset.h; segOn("#range", e.target); renderHistory(); };
 $("#viewmode").onclick = e => { if (!e.target.dataset.m) return; viewMode = e.target.dataset.m; segOn("#viewmode", e.target); renderHistory(); };
 async function renderHistory(quiet) {
-  try { await loadHistory(); } catch (e) { return; }
+  if (viewMode !== "analysis") try { await loadHistory(); } catch (e) { return; }
   const pts = D.series;
   pts.forEach(p => p.pfill = pFill(p.plevel));
   $("#histCharts").classList.toggle("hidden", viewMode !== "chart");
   $("#histTable").classList.toggle("hidden", viewMode !== "table");
+  $("#anBox").classList.toggle("hidden", viewMode !== "analysis");
+  if (viewMode === "analysis") { if (!quiet || !AN || Date.now() - anAt > 120000) loadAnalysis(); return; }
   if (pts.length < 2) { $("#histCharts").innerHTML = `<div class="card"><p class="muted">Non ci sono ancora abbastanza dati per questo periodo.</p></div>`; $("#histTable").innerHTML = ""; return; }
   if (viewMode === "table") return renderHistTable(pts);
   const box = $("#histCharts"); box.innerHTML = "";
@@ -186,7 +200,8 @@ function lineChart(cfg, pts) {
     const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
     const X = t => m.l + (t - t0) / (t1 - t0 || 1) * (W - m.l - m.r), Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
     let g = "";
-    ticks.forEach(v => g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`);
+    const tdec = ticks.length > 1 && ticks[1] - ticks[0] < 1 ? 1 : 0;   // passo 0,5: senza decimali due righe avrebbero la stessa etichetta
+    ticks.forEach(v => g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${nf(v, tdec)}</text>`);
     const st = [600, 900, 1800, 3600, 7200, 10800, 21600].find(s => (t1 - t0) / s <= 6) || 21600;
     for (let t = Math.ceil(t0 / st) * st; t <= t1; t += st) g += `<text x="${X(t)}" y="${H - 4}" text-anchor="middle">${fmtT(t)}</text>`;
     if (band) g += `<rect x="${m.l}" width="${W - m.l - m.r}" y="${Y(band[1])}" height="${Y(band[0]) - Y(band[1])}" fill="var(--band)"/>`;
@@ -223,7 +238,7 @@ function niceTicks(lo, hi, n) {
   const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(6)); return out;
 }
 function renderHistTable(pts) {
-  $("#histTable").innerHTML = `<table><thead><tr><th>Ora</th><th>Stato</th><th class="r">Potenza</th><th class="r">Acqua °C</th><th class="r">Fumi °C</th><th class="r">Stanza °C</th><th class="r">Tiraggio</th></tr></thead><tbody>${pts.slice().reverse().map(p => `<tr><td class="num">${fmtTs(p.t)}</td><td>${stateName(p.status)}</td><td class="r num">${p.pwr ?? "—"}</td><td class="r num">${nf(p.t1, 1)}</td><td class="r num">${nf(p.t3)}</td><td class="r num">${nf(p.t5, 1)}</td><td class="r num">${nf(p.dp)}</td></tr>`).join("")}</tbody></table>`;
+  $("#histTable").innerHTML = `<table><thead><tr><th>Ora</th><th>Stato</th><th class="r">Potenza</th><th class="r">Acqua °C</th><th class="r">Fumi °C</th><th class="r">Stanza °C</th><th class="r">Tiraggio</th><th class="r">Obiettivo</th><th class="r">Ventola giri</th><th class="r">Serbatoio %</th></tr></thead><tbody>${pts.slice().reverse().map(p => `<tr><td class="num">${fmtTs(p.t)}</td><td>${stateName(p.status)}</td><td class="r num">${p.pwr ?? "—"}</td><td class="r num">${nf(p.t1, 1)}</td><td class="r num">${nf(p.t3)}</td><td class="r num">${nf(p.t5, 1)}</td><td class="r num">${nf(p.dp)}</td><td class="r num">${nf(p.dpt)}</td><td class="r num">${nf(p.rpm)}</td><td class="r num">${nf(p.pfill)}</td></tr>`).join("")}</tbody></table>`;
 }
 
 /* ---------- AVVISI ---------- */
@@ -364,7 +379,7 @@ function renderParamTable() {
 const IO = [
   { key: "i1", byte: 0, bit: 0x01, kind: "in", name: "i01 · sensore porta", note: "sempre attivo finora: da confermare aprendo lo sportello" },
   { key: "i2", byte: 0, bit: 0x02, kind: "in", name: "i02 · pressostato / sicurezza", note: "attivo a caldaia in funzione, spento a caldaia ferma" },
-  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "confermato: attivo = il termostato non chiede calore" },
+  { key: "i3", byte: 0, bit: 0x04, kind: "in", name: "i03 · termostato esterno", note: "confermato: attivo = il termostato non chiede calore", onTxt: "attivo · non chiede calore", offTxt: "spento · chiede calore" },
   { key: "i4", byte: 0, bit: 0x08, kind: "in", name: "i04 · non collegato", note: "mai visto attivo" },
   { key: "x5", byte: 0, bit: 0x10, kind: "in", name: "segnale da identificare", note: "cambia ogni ~20 s anche durante lo spegnimento" },
   { key: "o1", byte: 2, bit: 0x01, kind: "out", name: "o01 · candeletta di accensione", note: "confermato: accesa solo all'inizio dell'accensione" },
@@ -379,7 +394,7 @@ function renderIO() {
   const row = x => {
     const on = b.length > x.byte ? !!(b[x.byte] & x.bit) : null, nm = (D.ioNames || {})[x.key];
     return `<tr><td class="num">${x.kind === "in" ? "Ingresso" : "Uscita"}</td><td class="wrap"><b>${esc(nm || x.name)}</b>${nm ? `<div class="muted" style="font-size:12px">${esc(x.name)}</div>` : ""}${x.note ? `<div class="muted" style="font-size:12px">${esc(x.note)}</div>` : ""}</td>
-      <td>${on == null ? "—" : `<span class="dot" style="background:var(${on ? "--good" : "--line"})"></span>${on ? "attivo" : "spento"}`}</td>
+      <td>${on == null ? "—" : `<span class="dot" style="background:var(${on ? "--good" : "--line"});margin-right:6px"></span>${on ? x.onTxt || "attivo" : x.offTxt || "spento"}`}</td>
       <td class="r"><button class="btn small" data-ioname="${x.key}">Rinomina</button></td></tr>`;
   };
   $("#ioTable").innerHTML = `<thead><tr><th>Tipo</th><th>Nome</th><th>Adesso</th><th></th></tr></thead><tbody>${IO.map(row).join("")}</tbody>`;
@@ -408,10 +423,11 @@ $("#cYes").onclick = () => { $("#confirm").close(); onYes && onYes(); };
 showApp().catch(() => {});
 
 /* analisi: cali di fiamma, potenze, ingressi e uscite, registri che cambiano */
-let AN = null, anH = 24;
+let AN = null, anAt = 0;
 const ioName = k => { const x = IO.find(i => i.key === k); return (D.ioNames || {})[k] || (x ? x.name : k); };
 async function loadAnalysis() {
-  try { AN = await api(`/api/analysis?h=${anH}`); } catch (e) { return; }
+  const h = rangeH > 0 ? rangeH : Math.max(1, (Date.now() / 1000 - new Date().setHours(0, 0, 0, 0) / 1000) / 3600);
+  try { AN = await api(`/api/analysis?h=${h}`); anAt = Date.now(); } catch (e) { return; }
   renderAnalysis();
 }
 function renderAnalysis() {
@@ -422,15 +438,12 @@ function renderAnalysis() {
     : `<tbody><tr><td class="muted">La caldaia non ha funzionato in questo periodo.</td></tr></tbody>`;
   const causes = {}; AN.drops.forEach(d => causes[d.cause] = (causes[d.cause] || 0) + 1);
   $("#anCauses").innerHTML = AN.drops.length ? Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<li><b class="num">${n}</b> · ${esc(c)}</li>`).join("") : "<li>Nessun calo di fiamma in questo periodo.</li>";
-  $("#anDrops").innerHTML = AN.drops.length ? `<thead><tr><th>Ora</th><th class="r">Pot.</th><th class="r">Fumi</th><th class="r">Tiraggio prima → max</th><th class="r">Obiettivo</th><th class="r">Ventola prima → min</th><th class="r">Coclea 3 min prima</th><th>Carico pellet</th><th>Pulizia</th><th>Causa vista nei dati</th></tr></thead><tbody>${AN.drops.map(d =>
-    `<tr><td class="num">${fmtT(d.t)}</td><td class="r num">${d.pwr}</td><td class="r num">${d.peak} → ${d.low} °C</td><td class="r num">${nf(d.dpBefore)} → ${nf(d.dpMax)}</td><td class="r num">${d.dptAround ? (d.dptAround[0] === d.dptAround[1] ? d.dptAround[0] : d.dptAround[0] + "–" + d.dptAround[1]) : "non registrato"}</td><td class="r num">${nf(d.rpmBefore)} → ${nf(d.rpmMin)}</td><td class="r num">${d.auger == null ? "—" : d.auger + "%"}</td><td>${yes(d.feeder)}</td><td>${yes(d.clean)}</td><td class="wrap">${esc(d.cause)}</td></tr>`).join("")}</tbody>` : "";
+  $("#anDrops").innerHTML = AN.drops.length ? `<thead><tr><th>Ora</th><th class="r">Pot.</th><th class="r">Fumi</th><th>Causa vista nei dati</th><th class="r">Tiraggio prima → max</th><th class="r">Obiettivo</th><th class="r">Ventola prima → min</th><th class="r">Coclea 3 min prima</th><th>Carico pellet</th><th>Pulizia</th></tr></thead><tbody>${AN.drops.map(d =>
+    `<tr><td class="num">${fmtT(d.t)}</td><td class="r num">${d.pwr}</td><td class="r num">${d.peak} → ${d.low} °C</td><td class="wrap" style="min-width:240px">${esc(d.cause)}</td><td class="r num">${nf(d.dpBefore)} → ${nf(d.dpMax)}</td><td class="r num">${d.dptAround ? (d.dptAround[0] === d.dptAround[1] ? d.dptAround[0] : d.dptAround[0] + "–" + d.dptAround[1]) : "non registrato"}</td><td class="r num">${nf(d.rpmBefore)} → ${nf(d.rpmMin)}</td><td class="r num">${d.auger == null ? "—" : d.auger + "%"}</td><td>${yes(d.feeder)}</td><td>${yes(d.clean)}</td></tr>`).join("")}</tbody>` : "";
   $("#anIO").innerHTML = `<thead><tr><th>Nome</th><th class="r">Attivo</th><th class="r">Accensioni</th><th class="r">Durata tipica</th><th class="r">Ultima volta</th></tr></thead><tbody>${AN.io.map(x =>
     `<tr><td class="wrap">${esc(ioName(x.key))}</td><td class="r num">${x.on}% del tempo</td><td class="r num">${x.starts}</td><td class="r num">${x.typical == null ? "—" : x.typical < 120 ? x.typical + " s" : fmtDur(x.typical)}</td><td class="r num">${x.last ? fmtT(x.last) : "—"}</td></tr>`).join("")}</tbody>`;
   const moving = AN.regs.filter(x => x.changes), still = AN.regs.length - moving.length;
-  $("#anRegsNote").textContent = AN.scanSince ? `Tutti i byte da 0x2000 a 0x20FF vengono letti a rotazione ogni 5 minuti circa (dati dal ${new Date(AN.scanSince * 1000).toLocaleString("it-IT")}). ${moving.length} byte sono cambiati, ${still} sono rimasti fissi. In cima quelli non ancora capiti che cambiano più spesso vicino ai cali di fiamma.` : "La lettura di tutti i registri è appena partita: i primi risultati tra qualche minuto.";
+  $("#anRegsNote").textContent = AN.scanSince ? `Tutti i byte da 0x2000 a 0x20FF vengono letti a rotazione ogni 5 minuti circa (dati dal ${new Date(AN.scanSince * 1000).toLocaleString("it-IT")}). ${moving.length} byte sono cambiati, ${still} sono rimasti fissi. In cima quelli non ancora capiti.` : "La lettura di tutti i registri è appena partita: i primi risultati tra qualche minuto.";
   $("#anRegs").innerHTML = moving.length ? `<thead><tr><th>Byte</th><th>Significato</th><th class="r">Cambi</th><th class="r">Valori</th><th class="r">Adesso</th><th class="r">Segue i fumi</th><th class="r">Vicino ai cali</th></tr></thead><tbody>${moving.map(x =>
-    `<tr><td class="num">${x.addr}</td><td class="wrap">${x.name ? esc(x.name) : `<span class="muted">da capire</span>`}</td><td class="r num">${x.changes}</td><td class="r num">${x.min}–${x.max}</td><td class="r num">${x.last}</td><td class="r num">${x.corrT3 == null ? "—" : nf(x.corrT3, 2)}</td><td class="r num">${x.dropRatio == null ? "—" : "×" + nf(x.dropRatio, 1)}</td></tr>`).join("")}</tbody>` : "";
+    `<tr><td class="num">${x.addr}</td><td class="wrap">${x.name ? esc(x.name) : `<span class="muted">da capire</span>`}</td><td class="r num">${x.changes}</td><td class="r num">${x.min}–${x.max}</td><td class="r num">${x.last}</td><td class="r num">${x.corrT3 == null ? "—" : nf(x.corrT3, 2)}</td><td class="r num">${!x.dropRatio ? "—" : "×" + nf(x.dropRatio, 1)}</td></tr>`).join("")}</tbody>` : "";
 }
-$("#anBox").addEventListener("toggle", e => { if (e.target.open) loadAnalysis(); });
-$("#anRange").onclick = e => { if (e.target.dataset.h == null) return; anH = +e.target.dataset.h; segOn("#anRange", e.target); loadAnalysis(); };
-setInterval(() => { if ($("#anBox").open) loadAnalysis(); }, 120000);
