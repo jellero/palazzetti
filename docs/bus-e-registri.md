@@ -25,6 +25,8 @@ Osservazioni del 31 dicembre 2026 sulla caldaia in esame. Gli adattatori sono un
 | `0x2026` | giri ventola fumi in `0x2028`, potenza in `0x202A` | |
 | `0x202A` | potenza 1..5 | Scrivibile |
 | `0x203C` | byte 0 = ingressi digitali, byte 2 = uscite digitali (un bit ciascuno) | Valori visti: `13/03 00 12/1a 00…`. Il bit `0x10` del byte 0 e il bit `0x08` del byte 2 cambiano ogni ~20–60 s a caldaia accesa (probabilmente uscite). Byte 2, uscite: `0x02` ventola fumi, `0x08` coclea (si accende e spegne col ciclo di carico, ferma durante lo spegnimento), `0x10` pompa; a caldaia spenta il byte 2 vale `00`. Ordine ipotizzato o01..o06 = bit `0x01`..`0x20`, come nella tabella I/O Fumis. Byte 0, ingressi: `0x02` attivo a caldaia in funzione e spento a caldaia ferma (pressostato/sicurezza, i02). Bit `0x04` del byte 0 = termostato: 1 = non chiede calore (passato da 0 a 1 allo spegnimento da termostato del 31/12/2026, sempre 0 a caldaia accesa; da confermare alla riaccensione) |
+| `0x2040` | comando del test uscite (byte, maschera di bit) | Verificato il 01/01/2027 con LabTools a caldaia spenta e fredda: `0x01` resistenza, `0x02` ventola fumi, `0x04` ventola aria, `0x08` coclea, `0x10` pompa, `0x00` tutto spento. La centralina conferma alla rilettura. Le uscite restano accese finché non si scrive `0x00` |
+| `0x2042` | livello d'uscita del test uscite (byte) | LabTools lo scrive prima di ogni comando in `0x2040`; valore predefinito 150 (`0x96`) |
 | `0x2044` | comando accensione/spegnimento | 2 = accendi, 1 = spegni, poi torna a 0 |
 | `0x2081` | codice di allarme dettagliato (FSTATUS) | Da leggere quando lo stato è > 200 |
 | `0x209A` | tempo coclea ÷10 (s) | Visto tra 1,0 e 2,8 s |
@@ -74,7 +76,7 @@ Da una tabella Fumis di un'altra caldaia (Ferlux Velika), non ancora tutti verif
 | o05 | circolatore acqua |
 | o06 | caricatore pellet / coclea esterna (Feeder 2): ~2 minuti, dopo i quali il sensore a ultrasuoni vede il serbatoio più pieno |
 
-Il registro per **comandare** le uscite (test uscite del menu tecnico) non è noto. L'agente registra le trame di scrittura (tipo `0x01`) fatte da altri dispositivi sul bus (righe `P`), per identificarlo usando il test uscite dal pannello.
+Il registro per **comandare** le uscite (test uscite) è `0x2040`, con il livello in `0x2042`: vedi «Test delle uscite».
 
 ## Analisi automatica nell'app
 
@@ -102,4 +104,36 @@ I valori bassi fanno pensare che i contatori siano stati azzerati di recente.
 
 ## Test delle uscite
 
-Il comando che la centralina usa per il test delle uscite non è nei manuali né nel codice Palazzetti pubblico (che legge `0x203C` ma non scrive mai le uscite). Per ricavarlo: caldaia spenta e fredda, test delle uscite dal menu tecnico del pannello; l'agente stampa le scritture del pannello (righe `P`), il servizio le salva (chiave `panel`) e la pagina le mostra in «Ingressi, uscite e test delle uscite».
+Il test delle uscite non è nei manuali né nel codice Palazzetti pubblico (che legge `0x203C` ma non scrive mai le uscite). È stato ricavato il 01/01/2027 registrando il test uscite di Palazzetti LabTools 2.7 attraverso il ponte (`software/strumenti/ponte_com.py` e `software/router/fumis_ponte.lua`), a caldaia spenta e fredda.
+
+Per ogni comando LabTools scrive prima il livello, poi le uscite, e rilegge ciascun registro per verificarlo:
+
+```
+01 42 20 96 00 00 00 00 00 00 f9   scrivi 0x2042 = 0x96 (livello 150)
+01 40 20 01 00 00 00 00 00 00 62   scrivi 0x2040 = 0x01 (resistenza)
+02 42 20 00 00 00 00 00 00 00 64   leggi 0x2042 -> 02 96 00 ...
+02 40 20 00 00 00 00 00 00 00 62   leggi 0x2040 -> 02 01 00 96 ...
+```
+
+| `0x2040` | Uscita |
+| --- | --- |
+| `0x01` | resistenza di accensione |
+| `0x02` | ventola fumi |
+| `0x04` | ventola aria |
+| `0x08` | coclea |
+| `0x10` | pompa |
+| `0x00` | tutto spento |
+
+LabTools ha acceso un'uscita alla volta; non è stato provato se più bit insieme accendono più uscite. Le uscite **restano accese** finché non si scrive `0x00`: durante la prova la pompa è rimasta accesa per circa 30 minuti perché il collegamento era caduto. La centralina non risponde alle scritture (nessun frame `0x02`); la conferma viene solo dalla rilettura.
+
+### Come LabTools parla con la centralina
+
+Letto dal codice di comunicazione di LabTools (fumiscom), utile per chiunque voglia collegarlo a distanza:
+
+- porta 38400 baud, 8 bit, nessuna parità, 2 bit di stop; la porta deve essere nella classe «Ports» di Windows, altrimenti LabTools non la elenca;
+- legge a blocchi fissi di 11 byte finché trova un frame che inizia con `0x00` e ha il checksum giusto (poll);
+- svuota il buffer di ricezione e manda la richiesta;
+- per una lettura, i **primi 11 byte** ricevuti devono essere la risposta (`0x02`, checksum giusto), altrimenti errore -601 subito; per la risposta aspetta fino a 3 s; riprova fino a 5 volte;
+- dopo una scrittura aspetta il poll successivo e rilegge il registro.
+
+Per questo il ponte non inoltra il bus a LabTools: gli manda solo un poll ogni 100 ms e, dopo una richiesta, solo la risposta della centralina.
