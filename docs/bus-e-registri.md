@@ -96,7 +96,7 @@ Letti dalla scansione a rotazione, parole a 16 bit basso-alto. Significato preso
 | `0x2076` / `0x2074` | dall'ultima manutenzione, ore / minuti | 14 h 37 min |
 | `0x207A` | errori di surriscaldamento | 0 |
 | `0x207C` | accensioni fallite | 0 |
-| `0x2084` / `0x2082` | tempo con corrente, ore / minuti | 231 h 36 min |
+| `0x2084` / `0x2082` | **non è il tempo con corrente**: minuti / secondi che salgono di 1 al minuto e si azzerano (visto a circa 295 min il 01/01/2027, con corrente mancata il giorno prima alle 12). Significato sconosciuto | — |
 
 I valori bassi fanno pensare che i contatori siano stati azzerati di recente.
 

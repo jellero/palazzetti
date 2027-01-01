@@ -790,8 +790,8 @@ for _a, _n in {0x2004: "livello ventole 3/4", 0x2006: "versione pannello", 0x200
                0x2054: "orologio: anno", 0x2066: "contatore accensioni", 0x2068: "tempo in potenza (minuti)", 0x206A: "tempo in potenza (ore)",
                0x206E: "tempo di riscaldamento (minuti)", 0x2070: "tempo di riscaldamento (ore)", 0x2074: "dalla manutenzione (minuti)",
                0x2076: "dalla manutenzione (ore)", 0x207A: "errori di surriscaldamento", 0x207C: "accensioni fallite",
-               0x207E: "stato cronotermostato", 0x2081: "codice secondario dell'allarme", 0x2082: "tempo con corrente (minuti)",
-               0x2084: "tempo con corrente (ore)", 0x2090: "velocità pompa", 0x20A2: "ventola 3"}.items():
+               0x207E: "stato cronotermostato", 0x2081: "codice secondario dell'allarme", 0x2082: "contatore sconosciuto (secondi, 0-59)",
+               0x2084: "contatore sconosciuto (minuti, si azzera)", 0x2090: "velocità pompa", 0x20A2: "ventola 3"}.items():
     KNOWN_BYTES.setdefault(_a, _n + " · libreria Palazzetti")
 
 
@@ -806,7 +806,7 @@ def counters():
     if w(0x2066) is None:
         return None
     return {"ignitions": w(0x2066), "powerMin": hm(w(0x206A), w(0x2068)), "heatMin": hm(w(0x2070), w(0x206E)),
-            "serviceMin": hm(w(0x2076), w(0x2074)), "onMin": hm(w(0x2084), w(0x2082)),
+            "serviceMin": hm(w(0x2076), w(0x2074)),
             "overTemp": w(0x207A), "ignFail": w(0x207C)}
 IO_BITS = [(0, 0x01, "i1"), (0, 0x02, "i2"), (0, 0x04, "i3"), (0, 0x08, "i4"), (0, 0x10, "x5"),
            (2, 0x01, "o1"), (2, 0x02, "o2"), (2, 0x04, "o3"), (2, 0x08, "o4"), (2, 0x10, "o5"), (2, 0x20, "o6")]
