@@ -72,6 +72,8 @@ nav .badge { position: absolute; top: 4px; left: calc(50% + 8px); background: va
 }
 .install-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 15px; }
 .install-bar span { flex: 1 1 100%; }
+.as-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.as-row .muted { font-size: 13px; }
 .install-bar.hidden, #installBtn.hidden { display: none; }
 .demo-banner { font-size: 13px; color: var(--text-2); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; }
 h2 { font-size: 17px; margin: 26px 0 10px; }
@@ -272,6 +274,7 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
   </nav>
   <main>
     <div class="demo-banner hidden" id="offline"></div>
+    <div class="install-bar hidden" id="techBar"></div>
     <div class="install-bar hidden" id="installBar">
       <span>📲 Installa «Caldaia» sul telefono: si apre come un'app, a schermo intero.</span>
       <button class="btn small primary" id="installGo">Installa</button><button class="btn small" id="installNo">Non ora</button>
@@ -379,7 +382,21 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
         </div>
       </div>
 
-      <div class="set-card">
+      <div class="set-card" id="assistCard">
+        <h3>🛠️ Assistenza da un tecnico</h3>
+        <p class="muted" style="margin:0 0 6px">Manda a un tecnico o a un installatore un link per entrare nell'app senza password. Il link scade da solo; puoi anche revocarlo prima.</p>
+        <p class="muted" style="margin:0 0 10px;font-size:14px">Il tecnico vede tutto e può cambiare parametri, provare le uscite, accendere e spegnere. Non può cambiare l'email delle notifiche né creare altri link. Ogni sua modifica finisce nel registro con il suo nome.</p>
+        <label for="asMail">Email del tecnico</label>
+        <input type="email" id="asMail" placeholder="tecnico@esempio.it" autocomplete="off">
+        <label for="asNote">Nota per il tecnico (facoltativa)</label>
+        <input type="text" id="asNote" maxlength="200" placeholder="es. la fiamma cala dopo un'ora">
+        <label>Per quanto tempo</label>
+        <div class="seg" id="asHours"></div>
+        <button class="btn primary" id="asSend" style="margin-top:12px">Invia link di assistenza</button>
+        <div id="asList" style="margin-top:12px"></div>
+      </div>
+
+      <div class="set-card" id="mailCard">
         <h3>✉️ Notifiche email</h3>
         <label for="mail">Indirizzo</label>
         <input type="email" id="mail" placeholder="nome@esempio.it">

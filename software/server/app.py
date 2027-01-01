@@ -84,6 +84,8 @@ class DB:
         CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, t INT, user TEXT, what TEXT, old TEXT, new TEXT, result TEXT);
         CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, hash TEXT);
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user TEXT, exp INT);
+        CREATE TABLE IF NOT EXISTS invites(id INTEGER PRIMARY KEY, token TEXT UNIQUE, email TEXT, note TEXT,
+                                           created INT, exp INT, by TEXT, used INT, revoked INT);
         CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
         CREATE TABLE IF NOT EXISTS regs(t INT, addr INT, data TEXT);
         CREATE INDEX IF NOT EXISTS regs_t ON regs(t);
@@ -354,8 +356,8 @@ tadop = TadoPoller()
 _last_mail = {}
 
 
-def send_mail(subject, body, kind=None, force=False):
-    to = opts()["mail"]
+def send_mail(subject, body, kind=None, force=False, to=None):
+    to = to or opts()["mail"]
     if not to or not CFG.has_section("smtp"):
         log("email non inviata (manca indirizzo o configurazione SMTP):", subject)
         return False, "Manca l'indirizzo o la configurazione del server di posta."
@@ -365,7 +367,7 @@ def send_mail(subject, body, kind=None, force=False):
     s = CFG["smtp"]
     m = email.message.EmailMessage()
     m["From"], m["To"], m["Subject"] = s.get("from", s.get("user")), to, "Caldaia: " + subject
-    m.set_content(body + "\n\nhttps://iot.jdevpro.it\n")
+    m.set_content(body + f"\n\n{SITE}\n")
     try:
         port = s.getint("port", 587)
         if port == 465:
@@ -382,6 +384,77 @@ def send_mail(subject, body, kind=None, force=False):
     except Exception as e:
         log("email fallita:", e)
         return False, f"Invio fallito: {e}"
+
+
+# ------------------------------------------------------------------ accesso temporaneo per il tecnico
+SITE = CFG.get("web", "url", fallback="https://iot.jdevpro.it") if CFG.has_section("web") else "https://iot.jdevpro.it"
+ASSIST_HOURS = (2, 24, 72)
+TECH = "tecnico "                           # prefisso dei nomi utente creati da un link di assistenza
+is_tech = lambda user: str(user).startswith(TECH)
+
+
+def tech_name(inv_id, email):
+    return f"{TECH}{email} (#{inv_id})"
+
+
+def support_list():
+    now = int(time.time())
+    rows = db.q("SELECT id,email,note,created,exp,by,used,revoked FROM invites WHERE exp > ? OR created > ? ORDER BY id DESC LIMIT 20",
+                (now - 7 * 86400, now - 7 * 86400))
+    return [{"id": r[0], "email": r[1], "note": r[2], "created": r[3], "exp": r[4], "by": r[5], "used": r[6],
+             "state": "revocato" if r[7] else "scaduto" if r[4] <= now else "attivo"} for r in rows]
+
+
+def support_create(user, b):
+    email_to = str(b.get("email", "")).strip()[:200]
+    note = str(b.get("note", "")).strip()[:200]
+    try:
+        hours = int(b.get("hours", 24))
+    except (TypeError, ValueError):
+        hours = 0
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email_to):
+        return {"ok": False, "info": "Indirizzo email non valido."}
+    if hours not in ASSIST_HOURS:
+        return {"ok": False, "info": "Durata non valida."}
+    now = int(time.time())
+    if db.q("SELECT count(*) FROM invites WHERE created > ?", (now - 86400,), one=True)[0] >= 10:
+        return {"ok": False, "info": "Troppi link creati nelle ultime 24 ore: revoca o aspetta."}
+    if not CFG.has_section("smtp"):
+        return {"ok": False, "info": "Manca la configurazione del server di posta."}
+    tok = secrets.token_urlsafe(32)
+    exp = now + hours * 3600
+    db.q("INSERT INTO invites(token,email,note,created,exp,by,used,revoked) VALUES(?,?,?,?,?,?,0,0)",
+         (hashlib.sha256(tok.encode()).hexdigest(), email_to, note, now, exp, user))
+    inv_id = db.q("SELECT id FROM invites WHERE token=?", (hashlib.sha256(tok.encode()).hexdigest(),), one=True)[0]
+    until = time.strftime("%d/%m/%Y alle %H:%M", time.localtime(exp))
+    body = (f"Buongiorno,\n\nti è stato dato un accesso temporaneo al monitoraggio della caldaia a pellet, "
+            f"per darci assistenza.\n\nApri questo link (vale fino al {until}):\n{SITE}/?assist={tok}\n\n"
+            "Con questo accesso vedi i dati in tempo reale, lo storico e gli avvisi, e puoi cambiare i parametri e "
+            "provare le uscite. Ogni modifica viene registrata.\n"
+            + (f"\nNota: {note}\n" if note else "") +
+            "\nSe non aspettavi questo messaggio, ignoralo: il link scade da solo.")
+    ok, info = send_mail("accesso per l'assistenza", body, force=True, to=email_to)
+    if not ok:
+        db.q("UPDATE invites SET revoked=1 WHERE id=?", (inv_id,))
+        audit(user, "Link assistenza", "", email_to, "email non inviata")
+        return {"ok": False, "info": info}
+    audit(user, "Link assistenza", "", f"{email_to}, {hours} ore", "OK")
+    log("link assistenza creato per", email_to, hours, "ore")
+    return {"ok": True, "info": f"Link inviato a {email_to}, vale fino al {until}."}
+
+
+def support_revoke(user, b):
+    try:
+        inv_id = int(b.get("id"))
+    except (TypeError, ValueError):
+        return {"ok": False, "info": "Link non valido."}
+    r = db.q("SELECT email FROM invites WHERE id=?", (inv_id,), one=True)
+    if not r:
+        return {"ok": False, "info": "Link non trovato."}
+    db.q("UPDATE invites SET revoked=1 WHERE id=?", (inv_id,))
+    db.q("DELETE FROM sessions WHERE user=?", (tech_name(inv_id, r[0]),))
+    audit(user, "Link assistenza revocato", r[0], "revocato", "OK")
+    return {"ok": True, "info": "Link revocato: il tecnico non può più entrare."}
 
 
 def mail_async(*a, **k):
@@ -933,6 +1006,8 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send_json({"error": "richiesta non valida"}, 400)
         if u == "/api/login":
             return self.login(b)
+        if u == "/api/support/enter":
+            return self.assist_enter(b)
         user = self.user()
         if not user:
             return self.send_json({"error": "login"}, 401)
@@ -978,9 +1053,38 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send_json({"ok": True})
         if u == "/api/tado":
             return self.send_json(tadop.command(user, b))
+        if u.startswith("/api/support/"):
+            if is_tech(user):
+                return self.send_json({"ok": False, "info": "Con l'accesso per l'assistenza non si possono gestire i link."}, 403)
+            if u == "/api/support/create":
+                return self.send_json(support_create(user, b))
+            if u == "/api/support/revoke":
+                return self.send_json(support_revoke(user, b))
         if u == "/api/readparams":
             return self.send_json({"ok": True, "n": logic.read_params()})
         return self.send_json({"error": "non trovato"}, 404)
+
+    def assist_enter(self, b):
+        ip = self.ip()
+        fails = [t for t in login_fail.get(ip, []) if time.time() - t < 900]
+        if len(fails) >= 8:
+            return self.send_json({"error": "Troppi tentativi: riprova tra 15 minuti."}, 429)
+        tok = str(b.get("token", ""))
+        now = int(time.time())
+        r = db.q("SELECT id,email,exp,revoked FROM invites WHERE token=?", (hashlib.sha256(tok.encode()).hexdigest(),), one=True) \
+            if re.fullmatch(r"[A-Za-z0-9_\-]{20,100}", tok) else None
+        if not r or r[3] or r[2] <= now:
+            login_fail[ip] = fails + [time.time()]
+            time.sleep(1)
+            return self.send_json({"error": "Il link di assistenza non è valido o è scaduto. Chiedi un nuovo link."}, 403)
+        name = tech_name(r[0], r[1])
+        stok = secrets.token_urlsafe(32)
+        db.q("INSERT INTO sessions VALUES(?,?,?)", (hashlib.sha256(stok.encode()).hexdigest(), name, r[2]))
+        db.q("UPDATE invites SET used=used+1 WHERE id=?", (r[0],))
+        audit(name, "Accesso assistenza", "", ip, "OK")
+        log("accesso assistenza", r[1], ip)
+        return self.send_json({"ok": True, "user": name},
+                              cookie=f"cs={stok}; Path=/; Max-Age={r[2] - now}; HttpOnly; Secure; SameSite=Strict")
 
     def login(self, b):
         ip = self.ip()
@@ -1012,9 +1116,15 @@ def state(user):
                "dc15_before": PARAM_DC15.get(int(k), (None, None))[0], "dc15_after": PARAM_DC15.get(int(k), (None, None))[1],
                "lim": logic.limits.get(k)}
               for k, v in sorted(logic.params.items(), key=lambda x: int(x[0]))]
-    return {"user": user, "now": n, "events": [dict(zip(("t", "kind", "sev", "title", "detail", "tech"), e)) for e in ev],
+    tech = is_tech(user)
+    sess_exp = None
+    if tech:
+        inv = re.search(r"\(#(\d+)\)$", user)
+        sess_exp = db.q("SELECT exp FROM invites WHERE id=?", (int(inv.group(1)),), one=True)[0] if inv else None
+    return {"user": user, "tech": tech, "techUntil": sess_exp, "support": [] if tech else support_list(),
+            "assistHours": ASSIST_HOURS, "now": n, "events": [dict(zip(("t", "kind", "sev", "title", "detail", "tech"), e)) for e in ev],
             "audit": [dict(zip(("t", "user", "what", "old", "new", "result"), a)) for a in au],
-            "opts": {k: o[k] for k in DEFAULT_OPTS if k != "ashBase"}, "params": params,
+            "opts": {k: ("" if tech and k == "mail" else o[k]) for k in DEFAULT_OPTS if k != "ashBase"}, "params": params,
             "ash": {"kg": logic.ash_kg(), "cap": o["ashCapKg"]}, "pelletRate": pellet_rate(), "runtime": runtime(),
             "plevelTh": {k: logic.params.get(n) for k, n in (("full", "98"), ("low", "99"), ("empty", "100"))},
             "blocks": logic.blocks, "restart": {k: logic.restart.get(k) for k in ("pending", "tries", "cause")},
@@ -1376,6 +1486,8 @@ def set_options(user, b):
             if v not in READ_MODES:
                 return {"ok": False, "info": "Frequenza di lettura non valida."}
         elif k == "mail":
+            if is_tech(user):
+                return {"ok": False, "info": "Con l'accesso per l'assistenza non si può cambiare l'email."}
             v = str(v).strip()[:200]
             if v and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
                 return {"ok": False, "info": "Indirizzo email non valido."}
