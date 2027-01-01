@@ -113,7 +113,7 @@ function renderHome() {
       <div class="tile"><div class="k">🪣 Serbatoio pellet</div>${pFill(n.plevel) == null ? `<div class="v" style="font-size:22px">—</div><div class="s">sensore non letto</div>` : `<div class="v num">${pFill(n.plevel)}<small> %</small></div><div class="s">${n.plevel >= (D.plevelTh.low ?? 1e9) ? "livello basso: carica il serbatoio" : "sensore a " + n.plevel + " cm dal pellet"}</div><div class="gauge"><i style="width:${pFill(n.plevel)}%;background:var(${n.plevel >= (D.plevelTh.low ?? 1e9) ? "--warning" : "--good"})"></i></div>`}</div>
       <div class="tile"><div class="k">🧹 Cassetto cenere</div>${ashPct() == null ? `<div class="v" style="font-size:22px">Da tarare</div><div class="s">vai in Impostazioni</div>` : `<div class="v num">${Math.round(ashPct())}<small> %</small></div><div class="gauge"><i style="width:${ashPct()}%;background:var(${ashPct() >= 85 ? "--warning" : "--good"})"></i></div>`}</div>
     </div>
-    <details class="tech"><summary>Dettagli tecnici</summary><div class="techgrid">
+    <details class="tech" ${localStorage.techOpen === "1" ? "open" : ""} ontoggle="localStorage.techOpen = this.open ? 1 : 0"><summary>Dettagli tecnici</summary><div class="techgrid">
       <div><span>Aggiornato</span>${n.t ? fmtTs(n.t) : "—"}</div>
       <div><span>Codice stato</span>${n.status ?? "—"}</div>
       <div><span>Scritta sul pannello</span>${esc(n.display ?? "—")}</div>

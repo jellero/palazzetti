@@ -26,7 +26,13 @@ local SEG = { [0x3f]="0",[0x06]="1",[0x5b]="2",[0x4f]="3",[0x66]="4",[0x6d]="5",
   [0x7f]="8",[0x6f]="9",[0x77]="A",[0x7c]="b",[0x39]="C",[0x58]="c",[0x5e]="d",[0x79]="E",[0x71]="F",
   [0x3d]="G",[0x76]="H",[0x74]="h",[0x30]="I",[0x10]="i",[0x1e]="J",[0x38]="L",[0x54]="n",[0x37]="N",
   [0x5c]="o",[0x73]="P",[0x67]="q",[0x50]="r",[0x78]="t",[0x3e]="U",[0x1c]="u",[0x6e]="y",[0x40]="-",
-  [0x08]="_",[0x00]=" " }
+  [0x08]="_",[0x00]=" ",[0x63]="°" }
+-- sul bus i segmenti arrivano ruotati di 180° (a<->d, b<->e, c<->f): senza rotazione 6 e 9 si scambiano
+-- e "4" diventa "h". Verificato il 01/01/2027: "56ohI28o" = acqua 59°, potenza 4, fumi 128°.
+local function rot(v)
+  local b = function(n) return math.floor(v / n) % 2 end
+  return b(8) * 1 + b(16) * 2 + b(32) * 4 + b(1) * 8 + b(2) * 16 + b(4) * 32 + b(64) * 64
+end
 
 local function sum10(b) local s = 0 for i = 1, 10 do s = s + b[i] end return s % 256 end
 -- byte 10 = marcatore di fase della centralina: 0x80 in funzione, 0x40 spenta, 0x90 fine spegnimento/inizio accensione
@@ -53,7 +59,7 @@ local function getbyte()
   if #win > 11 then table.remove(win, 1) end
   if #win == 11 and win[1] == 0x04 and valid(win) then          -- display del pannello
     local t = {}
-    for i = 2, 9 do t[#t + 1] = (SEG[win[i] % 128] or "?") .. (win[i] >= 128 and "." or "") end
+    for i = 2, 9 do t[#t + 1] = (SEG[rot(win[i] % 128)] or "?") .. (win[i] >= 128 and "." or "") .. (i == 5 and " " or "") end
     t = table.concat(t)
     if t ~= disp then disp = t; print("D " .. t) end
   end

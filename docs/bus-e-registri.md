@@ -10,7 +10,7 @@ Osservazioni del 31 dicembre 2026 sulla caldaia in esame. Gli adattatori sono un
   - `0x00`: poll della centralina.
   - `0x01`: scrittura.
   - `0x02`: lettura o risposta.
-  - `0x04`: display a 7 segmenti.
+  - `0x04`: display a 7 segmenti. I segmenti arrivano ruotati di 180° (a↔d, b↔e, c↔f): senza rotazione 6 e 9 si scambiano e «4» sembra «h». Esempio: «59°4 128°» = acqua 59°, potenza 4, fumi 128°.
 - Per leggere un registro si aspetta un poll `0x00` valido e si invia `02 lo hi 00…`. La risposta `02` porta 8 byte a partire dall'indirizzo, come nella libreria Domochip/Palazzetti.
 - Per scrivere si invia `01 lo hi valore 00…` dopo un poll, poi si rilegge il registro.
 
