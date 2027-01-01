@@ -1,0 +1,459 @@
+[
+  {
+    "marchio": "Palazzetti",
+    "serie": "Caldaie a pellet con centralina Fumis ALPHA (verificata su DC15/CT15)",
+    "tipo": "caldaia",
+    "centralina": "Fumis ALPHA 65",
+    "stato": "Compatibile",
+    "certezza": "alta",
+    "note": "Verificata sul campo: bus del pannello via sdoppiatore RJ45, 38400 8N1, frame da 11 byte, registri 0x1C00-0x20FF. Altre caldaie Palazzetti vanno confermate guardando l'etichetta della centralina.",
+    "fonti": [
+      "https://www.pieces-de-poele.com/dhtml/notice.php?file=33985c84d52e276d98bb9056501d90c3147e5e#page=1",
+      "https://github.com/Domochip/WPalaControl"
+    ]
+  },
+  {
+    "marchio": "Palazzetti",
+    "serie": "Stufe ad aria predisposte Connection Box",
+    "tipo": "stufa",
+    "centralina": "Fumis (famiglia ALPHA)",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box). La scheda ricambi Palazzetti citata elenca anche schede Micronova N100/O100: alcuni modelli (probabilmente vecchi) possono avere Micronova.",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/",
+      "https://www.pieces-de-poele.com/dhtml/notice.php?file=33985c84d52e276d98bb9056501d90c3147e5e#page=1"
+    ]
+  },
+  {
+    "marchio": "Palazzetti",
+    "serie": "Termostufe (Idro) predisposte Connection Box",
+    "tipo": "termostufa",
+    "centralina": "Fumis (famiglia ALPHA)",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box). Verificare la scheda: nella stessa scheda ricambi compaiono anche Micronova N100/O100.",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/",
+      "https://www.pieces-de-poele.com/dhtml/notice.php?file=33985c84d52e276d98bb9056501d90c3147e5e#page=1"
+    ]
+  },
+  {
+    "marchio": "Palazzetti",
+    "serie": "Ecofire (stufe e Ecofire Idro)",
+    "tipo": "stufa",
+    "centralina": "Fumis (famiglia ALPHA), da confermare",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Ecofire è una linea Palazzetti; il catalogo dice che tutta la gamma si collega all'app Palazzetti tramite Connection Box. Nessuna fonte nomina la scheda delle singole Ecofire.",
+    "fonti": [
+      "https://cdn.palazzetti.it/website/pimcore/documenti_commerciali/504b/504bfe57af26d6927bf39f6bdd68ab92.pdf",
+      "https://www.home-assistant.io/integrations/palazzetti/"
+    ]
+  },
+  {
+    "marchio": "Royal (Royal 1915)",
+    "serie": "Stufe a pellet predisposte Connection Box",
+    "tipo": "stufa",
+    "centralina": "Fumis (famiglia ALPHA), da confermare",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Marchio del gruppo Palazzetti; Home Assistant elenca la Royal 1915 Connection Box tra i dispositivi dell'integrazione Palazzetti (stesso protocollo). Scheda dei singoli modelli non documentata.",
+    "fonti": [
+      "https://www.home-assistant.io/integrations/palazzetti/"
+    ]
+  },
+  {
+    "marchio": "Fonte Flamme",
+    "serie": "Modelli con FFBox / FFBox2",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "WPalaControl e Home Assistant (FFBox) la indicano su Fumis. Attenzione: compare anche tra le app Agua IOT di Micronova («Fonte Flamme contrôle 1») e nell'elenco Micronova di Lectronz, quindi alcuni modelli hanno Micronova.",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/",
+      "https://github.com/jipem01/py-agua-iot",
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Jøtul",
+    "serie": "Stufe a pellet con Jøtul Connection Box",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/"
+    ]
+  },
+  {
+    "marchio": "TurboFonte",
+    "serie": "Stufe a pellet con Connection Box",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box). TurboFonte compare anche tra le app Agua IOT: verificare la scheda.",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
+    ]
+  },
+  {
+    "marchio": "Godin",
+    "serie": "Stufe con Kit Wi-Fi C-Box",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/"
+    ]
+  },
+  {
+    "marchio": "Invicta",
+    "serie": "Stufe con Kit Wi-Fi C-Box",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/"
+    ]
+  },
+  {
+    "marchio": "Casatelli",
+    "serie": "Stufe con Kit Wi-Fi",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "media",
+    "note": "Stessa famiglia Fumis e stesso protocollo a registri usato dalla Connection Box; va verificato sul campo il punto di collegamento (cavo del pannello o porta seriale RJ11/RJ12 della Connection Box).",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/palazzetti/"
+    ]
+  },
+  {
+    "marchio": "Alpis",
+    "serie": "non specificata",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "bassa",
+    "note": "Citata solo nell'elenco di WPalaControl; nessuna serie nominata.",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl"
+    ]
+  },
+  {
+    "marchio": "Faizen",
+    "serie": "non specificata",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "bassa",
+    "note": "Citata solo nell'elenco di WPalaControl; nessuna serie nominata.",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl"
+    ]
+  },
+  {
+    "marchio": "HETA",
+    "serie": "non specificata",
+    "tipo": "stufa",
+    "centralina": "Fumis",
+    "stato": "Probabile",
+    "certezza": "bassa",
+    "note": "Citata da WPalaControl (seriale) e dall'integrazione Fumis WiRCU (cloud): verificare quale collegamento ha il modello.",
+    "fonti": [
+      "https://github.com/Domochip/WPalaControl",
+      "https://www.home-assistant.io/integrations/fumis/"
+    ]
+  },
+  {
+    "marchio": "Austroflamm / HAAS+SOHN / EcoSpar",
+    "serie": "Modelli con modulo Fumis WiRCU",
+    "tipo": "stufa",
+    "centralina": "Fumis (firmware e bus non documentati)",
+    "stato": "Probabile",
+    "certezza": "bassa",
+    "note": "Home Assistant li elenca solo per il modulo cloud WiRCU; non è documentato che usino lo stesso bus seriale della Palazzetti. Austroflamm compare anche tra le app Agua IOT (Pell+Control, Micronova).",
+    "fonti": [
+      "https://www.home-assistant.io/integrations/fumis/",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
+    ]
+  },
+  {
+    "marchio": "Extraflame",
+    "serie": "Stufe e termostufe (Total Control 3.0)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "alta",
+    "note": "Protocollo Micronova seriale: 1200 baud 8N2, una sola linea dati con livelli da adattare (optoisolatori), altro connettore; componente ESPHome provato su Extraflame Ketty Evo 2.0 e Ilary Top. Servono un adattatore diverso e un driver Micronova nell'agente. Total Control 2.0 usa un cloud diverso.",
+    "fonti": [
+      "https://esphome.io/components/micronova/",
+      "https://lectronz.com/products/micronova-pellet-stove-controller",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
+    ]
+  },
+  {
+    "marchio": "La Nordica",
+    "serie": "Stufe a pellet (gruppo La Nordica-Extraflame)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "Stesso gruppo di Extraflame; Lectronz elenca La Nordica S.p.A. (Extraflame, Dal Zotto) tra le schede Micronova.",
+    "fonti": [
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Piazzetta",
+    "serie": "Stufe a pellet (app MyPiazzetta)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "App MyPiazzetta sulla piattaforma Agua IOT di Micronova; Piazzetta nell'elenco Micronova di Lectronz.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094",
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Ravelli",
+    "serie": "Stufe con modulo Wi-Fi T009 Navel 2.0 / WiNET",
+    "tipo": "stufa",
+    "centralina": "Micronova (probabile)",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "Il modulo Wi-Fi è Micronova (Navel, WiNET, app Ravelli Wi-Fi su Agua IOT); la scheda interna Micronova non è confermata da una fonte diretta.",
+    "fonti": [
+      "https://community.home-assistant.io/t/ravelli-pellet-stove-t009-navel-2-0-wifi-module/234508",
+      "https://github.com/eni23/micronova-controller/issues/8",
+      "https://github.com/jipem01/py-agua-iot",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
+    ]
+  },
+  {
+    "marchio": "Jolly Mec",
+    "serie": "Stufe e termocamini a pellet",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "App Jolly Mec Wi Fi su Agua IOT; Jolly Mec nell'elenco Micronova di Lectronz.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot",
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Karmek",
+    "serie": "Stufe a pellet",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "App Karmek Wifi su Agua IOT; nell'elenco Micronova di Lectronz.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot",
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Laminox",
+    "serie": "Stufe e termostufe (Remote Control 2.0)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "App Laminox/LMX Remote Control su Agua IOT; nell'elenco Micronova di Lectronz e di philibertc/micronova_controller.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot",
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Nobis",
+    "serie": "Stufe con app Nobis-Fi",
+    "tipo": "stufa",
+    "centralina": "Micronova (probabile)",
+    "stato": "In sviluppo",
+    "certezza": "bassa",
+    "note": "Solo l'app Nobis-Fi su Agua IOT: dimostra il modulo Micronova, non la scheda.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot"
+    ]
+  },
+  {
+    "marchio": "Eva Calòr",
+    "serie": "Stufe a pellet (EvaCalòr - PuntoFuoco)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "App su Agua IOT; EvaCalor nell'elenco Micronova di Lectronz.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot",
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Kalor",
+    "serie": "Stufe a pellet (gruppo AMG)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "Lectronz elenca AMG S.p.A. (Artel, Kalor, Tepor, Foco, Adler) tra le schede Micronova; app GO HEAT (AMG) su Agua IOT.",
+    "fonti": [
+      "https://lectronz.com/products/micronova-pellet-stove-controller",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
+    ]
+  },
+  {
+    "marchio": "Cadel",
+    "serie": "Stufe a pellet",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "Nell'elenco Micronova di Lectronz (anche sotto il gruppo MCZ). Alcuni modelli recenti pubblicizzano un'app propria: scheda da verificare.",
+    "fonti": [
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "Lincar",
+    "serie": "Stufe a pellet (app My Corisit)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "Corisit (Lincar, Vulcania, Arce) nell'elenco Micronova di Lectronz; l'app My Corisit è sviluppata da Micronova.",
+    "fonti": [
+      "https://lectronz.com/products/micronova-pellet-stove-controller",
+      "https://apps.apple.com/it/app/my-corisit/id1485204777",
+      "https://github.com/jipem01/py-agua-iot"
+    ]
+  },
+  {
+    "marchio": "Thermorossi",
+    "serie": "Stufe con modulo WiNET / iControl",
+    "tipo": "stufa",
+    "centralina": "Micronova (probabile)",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "Il modulo Wi-Fi è un Micronova WiNET (esiste un'integrazione locale per Home Assistant); la scheda interna non è confermata da una fonte diretta.",
+    "fonti": [
+      "https://forum.hacf.fr/t/integration-poele-a-granules-thermorossi-winet/79702",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
+    ]
+  },
+  {
+    "marchio": "MCZ",
+    "serie": "Modelli Easy Connect (non Maestro)",
+    "tipo": "stufa",
+    "centralina": "Micronova",
+    "stato": "In sviluppo",
+    "certezza": "bassa",
+    "note": "Easy Connect (MCZ) è un'app Agua IOT; Lectronz elenca MCZ (Brisach, Cadel, FreePoint, Pegaso, Red) tra le schede Micronova. Quali serie MCZ non è documentato.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094",
+      "https://lectronz.com/products/micronova-pellet-stove-controller"
+    ]
+  },
+  {
+    "marchio": "MCZ",
+    "serie": "Maestro / Maestro+",
+    "tipo": "stufa",
+    "centralina": "Elettronica MCZ Maestro",
+    "stato": "Non previsto",
+    "certezza": "media",
+    "note": "Comunicazione via WebSocket del modulo Maestro (protocollo ricavato dalla community) o cloud MCZ; nessun bus seriale documentato per collegarsi come facciamo noi.",
+    "fonti": [
+      "https://github.com/Chibald/maestrogateway",
+      "https://community.homey.app/t/app-pro-micronova-nordic-fire-amg-extraflame-jolly-mec-piazzetta-ravelli-thermorossi-and-more-pellet-stoves/163094"
+    ]
+  },
+  {
+    "marchio": "Moretti Design (Moretti Fire)",
+    "serie": "Stufe e termostufe",
+    "tipo": "stufa",
+    "centralina": "Micronova o Tiemme secondo il modello",
+    "stato": "In sviluppo",
+    "certezza": "bassa",
+    "note": "App «Moretti design» su Agua IOT e marchio nell'elenco Micronova di Lectronz; un utente riporta una Moretti Design Aqua Vision con Tiemme 4Heat. Che «Moretti Fire» sia lo stesso marchio non è verificato.",
+    "fonti": [
+      "https://github.com/jipem01/py-agua-iot",
+      "https://lectronz.com/products/micronova-pellet-stove-controller",
+      "https://community.home-assistant.io/t/tiemme-4heat-stove-wifi-controller/374040"
+    ]
+  },
+  {
+    "marchio": "Edilkamin",
+    "serie": "Stufe e termostufe (The Mind, scheda Leonardo)",
+    "tipo": "stufa",
+    "centralina": "Edilkamin (Leonardo)",
+    "stato": "Non previsto",
+    "certezza": "media",
+    "note": "Scheda proprietaria; app cloud The Mind o Bluetooth. La porta seriale del manuale è documentata solo come contatto di accensione/spegnimento; nessun protocollo a registri pubblico.",
+    "fonti": [
+      "https://community.home-assistant.io/t/edilkamin-pellet-stove-controlled-with-the-mind/471872",
+      "https://forum.fibra.click/d/46384-collegamento-stufa-pellet-edilkamin-modulo-inngenso"
+    ]
+  },
+  {
+    "marchio": "Tiemme (marchi vari)",
+    "serie": "Centraline Tiemme con modulo 4Heat (es. Carinci, Milkuz, Oranier)",
+    "tipo": "stufa",
+    "centralina": "Tiemme",
+    "stato": "In sviluppo",
+    "certezza": "media",
+    "note": "Protocollo ricavato (4heat-esphome): RS232 a 9600 baud su RJ11 6P4C (GND, RX, TX, VCC). Serve un adattatore RS232 invece del TTL e un driver dedicato. Alcune centraline Tiemme usano comandi AT e non funzionano.",
+    "fonti": [
+      "https://github.com/leoshusar/4heat-esphome",
+      "https://community.home-assistant.io/t/tiemme-4heat-stove-wifi-controller/374040"
+    ]
+  },
+  {
+    "marchio": "Duepi (marchi vari)",
+    "serie": "Centraline Duepi EVO (es. De Dietrich, Duroflame)",
+    "tipo": "stufa",
+    "centralina": "Duepi EVO",
+    "stato": "In sviluppo",
+    "certezza": "bassa",
+    "note": "Protocollo ricavato dall'app e dal modulo Wi-Fi (Duepi_EVO, ponte seriale su ESP); alcune stufe vogliono un comando iniziale. Nessuno dei marchi richiesti è confermato su Duepi.",
+    "fonti": [
+      "https://github.com/aceindy/Duepi_EVO"
+    ]
+  },
+  {
+    "marchio": "Sideros",
+    "serie": "non specificata",
+    "tipo": "stufa",
+    "centralina": "sconosciuta",
+    "stato": "Da verificare",
+    "certezza": "nessuna fonte",
+    "note": "Nessuna fonte trovata sulla centralina. Serve la foto dell'etichetta della scheda.",
+    "fonti": []
+  }
+]
