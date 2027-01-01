@@ -944,6 +944,11 @@ class H(http.server.BaseHTTPRequestHandler):
             db.put("ioNames", names)
             audit(user, f"Nome {key}", old, name or "(predefinito)", "OK")
             return self.send_json({"ok": True})
+        if u == "/api/events/clear":
+            n = db.q("SELECT count(*) FROM events WHERE t > ?", (int(db.get("eventsClearedAt", 0) or 0),), one=True)[0]
+            db.put("eventsClearedAt", int(time.time()))
+            audit(user, "Notifiche cancellate", n, 0, "OK")
+            return self.send_json({"ok": True})
         if u == "/api/tado":
             return self.send_json(tadop.command(user, b))
         if u == "/api/readparams":
@@ -971,7 +976,9 @@ class H(http.server.BaseHTTPRequestHandler):
 def state(user):
     n = dict(logic.now)
     n["online"] = bool(logic.last_sample and time.time() - logic.last_sample < OFFLINE_S)
-    ev = db.q("SELECT t,kind,sev,title,detail,tech FROM events WHERE t > ? ORDER BY t", (int(time.time()) - 7 * 86400,))
+    # «Cancella notifiche» nasconde gli avvisi fino a quel momento; restano nel database per le analisi
+    since = max(int(time.time()) - 7 * 86400, int(db.get("eventsClearedAt", 0) or 0))
+    ev = db.q("SELECT t,kind,sev,title,detail,tech FROM events WHERE t > ? ORDER BY t", (since,))
     au = db.q("SELECT t,user,what,old,new,result FROM audit ORDER BY id DESC LIMIT 100")
     o = opts()
     params = [{"n": int(k), "addr": f"0x{0x1C00 + int(k):04X}", "value": v, "name": PARAM_NAMES.get(int(k), ""),
