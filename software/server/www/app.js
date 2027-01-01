@@ -118,14 +118,14 @@ function renderTado() {
   box.innerHTML = `
     ${!t.connected ? `<p><b>Non collegato.</b> Sul server: <code>sudo -u caldaia python3 /opt/caldaia/app.py tado-accedi</code></p>` : ""}
     ${t.error && t.connected ? `<p style="color:var(--warning)">⚠️ ${esc(t.error)}</p>` : ""}
-    ${r ? `<div class="techgrid" style="margin-bottom:12px">
-      <div><span>Stanza</span>${esc(r.name)}</div>
-      <div><span>Temperatura / umidità</span>${nf(r.temp, 1)} °C / ${r.hum != null ? nf(r.hum) + " %" : "—"}</div>
-      <div><span>Impostazione</span>${r.power === "OFF" ? "spento" : nf(r.target, 1) + " °C"}${r.manual ? " · manuale" : " · da programma"}</div>
-      <div><span>Richiesta di calore tado°</span>${r.heating != null ? nf(r.heating) + " %" : "—"}</div>
-      <div><span>Casa / fuori casa</span>${r.mode === "AWAY" ? "fuori casa" : r.mode === "HOME" ? "in casa" : esc(r.mode || "—")}</div>
-      <div><span>Prossimo cambio</span>${r.next && r.next.start ? fmtDay(isoT(r.next.start)) + " → " + (r.next.power === "OFF" ? "spento" : nf(r.next.temp, 1) + " °C") : "—"}</div>
-    </div>` : ""}
+    ${r ? `<div style="font-weight:600;margin:6px 0">Stanza</div><div class="tablewrap" style="margin-bottom:12px"><table><thead><tr><th>Voce</th><th>Valore</th></tr></thead><tbody>
+      <tr><td>Nome</td><td>${esc(r.name)}</td></tr>
+      <tr><td>Temperatura / umidità</td><td class="num">${nf(r.temp, 1)} °C / ${r.hum != null ? nf(r.hum) + " %" : "—"}</td></tr>
+      <tr><td>Impostazione</td><td>${r.power === "OFF" ? "spento" : nf(r.target, 1) + " °C"}${r.manual ? " · manuale" : " · da programma"}</td></tr>
+      <tr><td>Richiesta di calore tado°</td><td class="num">${r.heating != null ? nf(r.heating) + " %" : "—"}</td></tr>
+      <tr><td>Casa / fuori casa</td><td>${r.mode === "AWAY" ? "fuori casa" : r.mode === "HOME" ? "in casa" : esc(r.mode || "—")}</td></tr>
+      <tr><td>Prossimo cambio</td><td>${r.next && r.next.start ? fmtDay(isoT(r.next.start)) + " → " + (r.next.power === "OFF" ? "spento" : nf(r.next.temp, 1) + " °C") : "—"}</td></tr>
+    </tbody></table></div>` : ""}
     ${devs ? `<div style="font-weight:600;margin:6px 0">Dispositivi</div><div class="tablewrap" style="margin-bottom:12px"><table><thead><tr><th>Dispositivo</th><th>Stato</th><th>Batterie</th><th>Firmware</th><th>Abbinamento</th></tr></thead><tbody>${devs}</tbody></table></div>` : ""}
     ${blocks ? `<div style="font-weight:600;margin:6px 0">Programma orario</div><div class="tablewrap" style="margin-bottom:12px;max-height:360px"><table><thead><tr><th>Giorni</th><th>Orario</th><th class="r">Temperatura</th></tr></thead><tbody>${blocks}</tbody></table></div>` : ""}
     <p class="muted" style="font-size:13px;margin:0">Prossima lettura tra circa ${t.interval || 20} minuti: più spesso quando avanzano richieste, e subito quando il termostato accende o spegne la caldaia (dispositivi ogni 6 ore, programma una volta al giorno) per restare sotto il limite di tado° di 100 richieste al giorno · oggi ${t.usedToday ?? 0} di ${t.maxPerDay ?? "—"}${t.rate && t.rate.rimaste != null ? ` · tado° ne conta ancora ${t.rate.rimaste}` : ""}.</p>`;
