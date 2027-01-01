@@ -312,6 +312,8 @@ function renderSettings() {
   $("#mail").onchange = () => saveOpt({ mail: $("#mail").value.trim() }, "Indirizzo salvato");
   $("#mailNote").classList.toggle("hidden", !!D.mailReady);
   $("#mailTest").onclick = async () => { const r = await api("/api/testmail", {}); toast(r.ok ? "Email inviata: controlla la posta" : r.info, 5000); };
+  const rm = o.readMode || "precisa";
+  document.querySelectorAll("[data-rm]").forEach(b => { b.classList.toggle("on", b.dataset.rm === rm); b.onclick = () => b.dataset.rm !== rm && saveOpt({ readMode: b.dataset.rm }, "Frequenza cambiata: la lettura riparte tra pochi secondi"); });
   renderAsh(); if (!document.querySelector("#pTable input:focus")) renderParamTable(); renderAudit(); renderIO();
 }
 async function saveOpt(obj, msg = "Salvato") { const r = await api("/api/options", obj); toast(r.ok ? msg : r.info); load(); }
@@ -440,9 +442,12 @@ function renderAnalysis() {
     `<tr><td class="num">${p.pwr}</td><td class="r num">${nf(p.hours, 1)}</td><td class="r num">${p.drops}</td><td class="r num">${nf(p.perHour, 1)}</td><td class="r num">${p.t3} °C</td><td class="r num">${p.rpmMax}% del tempo</td></tr>`).join("")}</tbody>`
     : `<tbody><tr><td class="muted">La caldaia non ha funzionato in questo periodo.</td></tr></tbody>`;
   const causes = {}; AN.drops.forEach(d => causes[d.cause] = (causes[d.cause] || 0) + 1);
-  $("#anCauses").innerHTML = AN.drops.length ? Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<li><b class="num">${n}</b> · ${esc(c)}</li>`).join("") : "<li>Nessun calo di fiamma in questo periodo.</li>";
-  $("#anDrops").innerHTML = AN.drops.length ? `<thead><tr><th>Ora</th><th class="r">Pot.</th><th class="r">Fumi</th><th>Causa vista nei dati</th><th class="r">Tiraggio prima → max</th><th class="r">Obiettivo</th><th class="r">Ventola prima → min</th><th class="r">Coclea 3 min prima</th><th>Carico pellet</th><th>Pulizia</th></tr></thead><tbody>${AN.drops.map(d =>
-    `<tr><td class="num">${fmtT(d.t)}</td><td class="r num">${d.pwr}</td><td class="r num">${d.peak} → ${d.low} °C</td><td class="wrap" style="min-width:240px">${esc(d.cause)}</td><td class="r num">${nf(d.dpBefore)} → ${nf(d.dpMax)}</td><td class="r num">${d.dptAround ? (d.dptAround[0] === d.dptAround[1] ? d.dptAround[0] : d.dptAround[0] + "–" + d.dptAround[1]) : "non registrato"}</td><td class="r num">${nf(d.rpmBefore)} → ${nf(d.rpmMin)}</td><td class="r num">${d.auger == null ? "—" : d.auger + "%"}</td><td>${yes(d.feeder)}</td><td>${yes(d.clean)}</td></tr>`).join("")}</tbody>` : "";
+  $("#anCauses").innerHTML = AN.drops.length ? Object.entries(causes).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<li><b class="num">${n}</b> · ${esc(c)}</li>`).join("") : "<li>Nessun calo di fiamma in questo periodo.</li>"
+  if (AN.drops.length) $("#anCauses").insertAdjacentHTML("beforeend", AN.step && AN.step <= 2
+    ? `<li class="muted">Lettura al secondo: la colonna «Coclea partita prima del salto» dice quanti secondi prima del salto del tiraggio era partita la coclea. Se è quasi sempre pochi secondi, il pellet che cade soffoca il braciere.</li>`
+    : `<li class="muted">Per vedere se la coclea parte subito prima del salto del tiraggio, in Impostazioni scegli la lettura «Precisa» (un dato al secondo).</li>`);
+  $("#anDrops").innerHTML = AN.drops.length ? `<thead><tr><th>Ora</th><th class="r">Pot.</th><th class="r">Fumi</th><th>Causa vista nei dati</th><th class="r">Tiraggio prima → max</th><th class="r">Obiettivo</th><th class="r">Ventola prima → min</th><th class="r">Coclea 3 min prima</th><th class="r">Coclea partita prima del salto</th><th>Carico pellet</th><th>Pulizia</th></tr></thead><tbody>${AN.drops.map(d =>
+    `<tr><td class="num">${fmtT(d.t)}</td><td class="r num">${d.pwr}</td><td class="r num">${d.peak} → ${d.low} °C</td><td class="wrap" style="min-width:240px">${esc(d.cause)}</td><td class="r num">${nf(d.dpBefore)} → ${nf(d.dpMax)}</td><td class="r num">${d.dptAround ? (d.dptAround[0] === d.dptAround[1] ? d.dptAround[0] : d.dptAround[0] + "–" + d.dptAround[1]) : "non registrato"}</td><td class="r num">${nf(d.rpmBefore)} → ${nf(d.rpmMin)}</td><td class="r num">${d.auger == null ? "—" : d.auger + "%"}</td><td class="r num">${d.augerLead == null ? "—" : d.augerLead + " s"}</td><td>${yes(d.feeder)}</td><td>${yes(d.clean)}</td></tr>`).join("")}</tbody>` : "";
   $("#anIO").innerHTML = `<thead><tr><th>Nome</th><th class="r">Attivo</th><th class="r">Accensioni</th><th class="r">Durata tipica</th><th class="r">Ultima volta</th></tr></thead><tbody>${AN.io.map(x =>
     `<tr><td class="wrap">${esc(ioName(x.key))}</td><td class="r num">${x.on}% del tempo</td><td class="r num">${x.starts}</td><td class="r num">${x.typical == null ? "—" : x.typical < 120 ? x.typical + " s" : fmtDur(x.typical)}</td><td class="r num">${x.last ? fmtT(x.last) : "—"}</td></tr>`).join("")}</tbody>`;
   const moving = AN.regs.filter(x => x.changes), still = AN.regs.length - moving.length;

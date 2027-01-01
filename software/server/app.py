@@ -22,7 +22,11 @@ OFFLINE_S = 300
 POLLED = {0x200A, 0x201C, 0x2012, 0x2026, 0x202A, 0x2000, 0x203A, 0x203C, 0x2044, 0x209A, 0x1C30}  # letti a ogni giro dall agente
 DEFAULT_OPTS = {"restartPower": False, "restartFlame": False, "tries": 2, "mail": "",
                 "nOff": True, "nAlarm": True, "nAsh": True, "nRestart": True, "nOffline": True,
-                "ashCapKg": None, "ashBase": None}
+                "ashCapKg": None, "ashBase": None, "readMode": "precisa"}
+# frequenza di lettura dal router: secondi tra un giro di letture e il successivo.
+# Provato sul bus il 01/01/2027: a 1 s tutte le 11 letture riescono, nessuna fallita.
+READ_MODES = {"precisa": 1, "normale": 5, "leggera": 30}
+FINE_DAYS = 7      # i campioni più vecchi di così vengono diradati a uno ogni 30 s
 STATE_NAME = {0: "spenta", 1: "spenta (timer)", 2: "controllo prima dell'accensione", 3: "preriscaldamento",
               4: "accensione: carica il pellet", 5: "accensione: controllo fiamma", 6: "accesa",
               9: "raffreddamento acqua", 10: "fiamma in spegnimento", 11: "pulizia del braciere", 12: "raffreddamento"}
@@ -165,7 +169,7 @@ class Link:
         r = CFG["router"] if CFG.has_section("router") else {}
         key = r.get("key", "/opt/caldaia/.ssh/router_rsa")
         host = r.get("host", "10.77.0.2")
-        poll = r.get("poll", "20")
+        poll = READ_MODES.get(opts().get("readMode"), int(r.get("poll", "20")))
         # ferma un agente rimasto da una connessione precedente (solo se quel pid è davvero l'agente),
         # poi copia i comandi che arrivano su stdin nel file letto dall'agente; se la connessione cade, chiude l'agente.
         # stdin passa dal descrittore 3: una shell senza job control darebbe /dev/null al processo in background.
@@ -228,6 +232,12 @@ class Link:
             log(line)
         elif line:
             log("agente:", line)
+
+    def restart_agent(self):
+        """ferma l'agente: run() lo riavvia dopo 10 s con la frequenza di lettura nuova"""
+        p = self.p
+        if p and p.poll() is None:
+            p.terminate()
 
     def send(self, text):
         p = self.p
@@ -744,7 +754,7 @@ def history(h):
     else:
         since = now - int(h * 3600)
     span = now - since
-    bucket = 30 if span <= 3 * 3600 else 60 if span <= 12 * 3600 else 120 if span <= 26 * 3600 else 300 if span <= 80 * 3600 else 600
+    bucket = 5 if span <= 3600 else 15 if span <= 3 * 3600 else 60 if span <= 12 * 3600 else 120 if span <= 26 * 3600 else 300 if span <= 80 * 3600 else 600
     rows = db.q(f"""SELECT (t/{bucket})*{bucket} AS b, avg(t1), avg(t2), avg(t3), avg(t5), avg(dp), avg(rpm), max(pwr), max(status), avg(plevel), avg(dpt)
                     FROM samples WHERE t >= ? GROUP BY b ORDER BY b""", (since,))
     keys = ("t", "t1", "t2", "t3", "t5", "dp", "rpm", "pwr", "status", "plevel", "dpt")
@@ -753,6 +763,19 @@ def history(h):
 
 # ------------------------------------------------------------------ analisi dei dati
 SCAN = list(range(0x2000, 0x2100, 8))     # 32 letture da 8 byte: tutta la zona dei valori in tempo reale
+
+
+def thinner():
+    """ogni ora: i campioni più vecchi di FINE_DAYS giorni restano uno ogni 30 s (lo storico lungo non serve al secondo)"""
+    while True:
+        try:
+            old = int(time.time()) - FINE_DAYS * 86400
+            n = db.q("SELECT count(*) FROM samples WHERE t < ?", (old,), one=True)[0]
+            if n:
+                db.q("DELETE FROM samples WHERE t < ? AND t NOT IN (SELECT min(t) FROM samples WHERE t < ? GROUP BY t / 30)", (old, old))
+        except Exception as e:
+            log("diradamento:", repr(e))
+        time.sleep(3600)
 
 
 def scanner():
@@ -839,16 +862,30 @@ def _pearson(a, b):
 def analysis(h):
     now = int(time.time())
     since = now - int(h * 3600)
-    S = db.q("SELECT t,status,pwr,t3,dp,dpt,rpm,io,plevel FROM samples WHERE t >= ? ORDER BY t", (since,))
+    cols = "t,status,pwr,t3,dp,dpt,rpm,io,plevel"
+    if h > 26:     # periodi lunghi: un campione ogni 20 s basta e non riempie la memoria
+        S = db.q(f"SELECT {cols} FROM samples WHERE t IN (SELECT min(t) FROM samples WHERE t >= ? GROUP BY t / 20) ORDER BY t", (since,))
+    else:
+        S = db.q(f"SELECT {cols} FROM samples WHERE t >= ? ORDER BY t", (since,))
     run = [s for s in S if s[1] == 6 and s[3] is not None]
+    gaps = sorted(b[0] - a[0] for a, b in zip(S[-300:], S[-299:]))
+    step = gaps[len(gaps) // 2] if gaps else None          # secondi tra due campioni, adesso
+    # la ricerca dei cali lavora su un campione ogni 20 s, come quando è stata tarata;
+    # i dati fitti servono per i dettagli di ogni calo (ordine di coclea, tiraggio e ventola)
+    run20, lastb = [], None
+    for x in run:
+        if x[0] // 20 != lastb:
+            run20.append(x)
+            lastb = x[0] // 20
+    edges = [b[0] for a, b in zip(S, S[1:]) if b[0] - a[0] <= 5 and _bit(b[7], 2, 0x08) and not _bit(a[7], 2, 0x08)]
 
     # cali di fiamma: picco dei fumi seguito da un calo di almeno 30 °C entro 2 minuti e mezzo
     drops = []
-    for i in range(1, len(run) - 1):
-        t0, p = run[i][0], run[i][3]
-        if not (p >= run[i - 1][3] and p > run[i + 1][3]) or t0 - run[i - 1][0] > 60:
+    for i in range(1, len(run20) - 1):
+        t0, p = run20[i][0], run20[i][3]
+        if not (p >= run20[i - 1][3] and p > run20[i + 1][3]) or t0 - run20[i - 1][0] > 60:
             continue
-        win = [x for x in run[i:i + 10] if x[0] - t0 <= 150]
+        win = [x for x in run20[i:i + 10] if x[0] - t0 <= 150]
         low = min(x[3] for x in win)
         if p - low < 30 or (drops and t0 - drops[-1]["t"] < 180):
             continue
@@ -869,11 +906,19 @@ def analysis(h):
             cause = "La ventola è stata ridotta senza un salto del tiraggio"
         else:
             cause = "Nessuna causa visibile nei dati"
-        drops.append({"t": t0, "pwr": run[i][2], "peak": p, "low": low, "dpBefore": round(dp_b) if dp_b else None,
+        # con dati fitti: secondi tra l'ultimo avvio della coclea e il salto del tiraggio
+        lead = None
+        if dp_b is not None:
+            jump = next((x[0] for x in around if x[4] is not None and x[4] - dp_b >= 150), None)
+            fine = [x for x in around if x[0] <= (jump or 0)]
+            if jump and len(fine) >= 2 and jump - fine[-2][0] <= 5:
+                prev = [e for e in edges if jump - 120 <= e <= jump]
+                lead = jump - prev[-1] if prev else None
+        drops.append({"t": t0, "pwr": run20[i][2], "augerLead": lead, "peak": p, "low": low, "dpBefore": round(dp_b) if dp_b else None,
                       "dpMax": dp_max, "dptBefore": dpts[0] if dpts else None, "dptAround": [min(dpts), max(dpts)] if dpts else None,
                       "rpmBefore": round(rpm_b) if rpm_b else None, "rpmMin": rpm_min,
                       "auger": round(aug * 100) if aug is not None else None, "feeder": feeder, "clean": clean,
-                      "plevel": run[i][8], "cause": cause})
+                      "plevel": run20[i][8], "cause": cause})
 
     # tempo in funzione e cali per potenza
     secs = {}
@@ -938,7 +983,7 @@ def analysis(h):
         regs.append(item)
     regs.sort(key=lambda x: (x["changes"] == 0, bool(x["name"]), -(x.get("dropRatio") or 0), -x["changes"]))
     first = db.q("SELECT min(t) FROM regs", one=True)
-    return {"h": h, "samples": len(S), "drops": drops[::-1], "byPower": by_power, "io": io, "regs": regs,
+    return {"h": h, "samples": len(S), "step": step, "drops": drops[::-1], "byPower": by_power, "io": io, "regs": regs,
             "scanSince": first[0] if first else None}
 
 
@@ -1004,6 +1049,9 @@ def set_options(user, b):
             continue
         if k == "tries":
             v = max(1, min(5, int(v)))
+        elif k == "readMode":
+            if v not in READ_MODES:
+                return {"ok": False, "info": "Frequenza di lettura non valida."}
         elif k == "mail":
             v = str(v).strip()[:200]
             if v and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
@@ -1016,6 +1064,8 @@ def set_options(user, b):
     db.put("opts", cur)
     for k, a, z in changes:
         audit(user, f"Impostazione {k}", a, z, "OK")
+    if any(k == "readMode" for k, _, _ in changes):
+        link.restart_agent()
     return {"ok": True}
 
 
@@ -1061,6 +1111,7 @@ def main():
     threading.Thread(target=link.run, daemon=True).start()
     threading.Thread(target=logic.watchdog, daemon=True).start()
     threading.Thread(target=scanner, daemon=True).start()
+    threading.Thread(target=thinner, daemon=True).start()
 
     def first_params():
         time.sleep(60)
