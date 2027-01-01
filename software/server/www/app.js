@@ -85,7 +85,7 @@ function renderTadoCtl() {
   const ov = r.overlay;
   const end = ov ? (ov.until === "MANUAL" ? "finché non torni al programma" : ov.expiry ? "fino alle " + fmtDay(isoT(ov.expiry)) : "") : "";
   $("#tdNow").innerHTML = `<span class="dot" style="background:var(${r.power === "OFF" ? "--text-2" : "--good"})"></span>` +
-    (r.power === "OFF" ? "tado° spento" : `tado° chiede ${nf(r.target, 1)} °C`) + (r.manual ? ` · manuale ${esc(end)}` : " · da programma");
+    `<span>${r.power === "OFF" ? "tado° spento" : `tado° chiede ${nf(r.target, 1)} °C`}<br><small class="muted" style="font-weight:500">${r.manual ? `manuale, ${esc(end)}` : "segue il programma"}</small></span>`;
   $("#tdResume").disabled = !r.manual;
   tdShow();
 }

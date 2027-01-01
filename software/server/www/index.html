@@ -190,6 +190,19 @@ td.iostate { white-space: normal; min-width: 80px; }
 .pw button { padding: 14px 0; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; font-size: 20px; font-weight: 650; }
 .pw button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .pw-labels { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); margin-top: 6px; }
+.td-ctl { text-align: center; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.td-ctl .stepper { justify-content: center; }
+.td-ctl .onoff { font-size: 18px; line-height: 1.35; }
+.td-ctl .onoff .dot { flex: none; }
+.td-ctl label { margin: 18px 0 6px; }
+.td-select { position: relative; max-width: 340px; margin: 0 auto; }
+.td-select select { appearance: none; -webkit-appearance: none; width: 100%; font: inherit; font-size: 16px; font-weight: 600; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 13px 40px; text-align: center; text-overflow: ellipsis; text-align-last: center; cursor: pointer; }
+.td-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.td-select::after { content: ""; position: absolute; right: 20px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.td-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+.td-btns .btn { padding: 12px 18px; font-size: 16px; }
+.td-btns #tdSet { flex: 1 1 100%; max-width: 340px; }
 .stepper { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .stepper button { width: 54px; height: 54px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); font-size: 26px; cursor: pointer; }
 .stepper .val { font-size: 38px; font-weight: 650; min-width: 110px; text-align: center; }
@@ -323,20 +336,19 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
 
       <div class="set-card">
         <h3>🌡️ Termostato tado°</h3>
-        <div id="tadoCtl" class="hidden" style="margin-bottom:14px">
+        <div id="tadoCtl" class="hidden td-ctl">
           <div class="onoff" id="tdNow"></div>
-          <p class="muted" style="font-size:14px;margin:6px 0 10px">⚠️ Il termostato tado° comanda la caldaia attraverso il suo contatto: alzare la temperatura può accenderla, abbassarla o spegnere tado° la fa spegnere.</p>
           <div class="stepper"><button id="tdMinus" aria-label="Diminuisci">−</button><div class="val num" id="tdVal"></div><button id="tdPlus" aria-label="Aumenta">+</button></div>
-          <label for="tdUntil" style="margin-top:10px">Per quanto tempo</label>
-          <select id="tdUntil">
-            <option value="next">Fino al prossimo cambio del programma</option>
+          <label for="tdUntil">Per quanto tempo</label>
+          <div class="td-select"><select id="tdUntil">
+            <option value="next">Fino al prossimo cambio</option>
             <option value="30">Per 30 minuti</option>
             <option value="60">Per 1 ora</option>
             <option value="120">Per 2 ore</option>
             <option value="240">Per 4 ore</option>
             <option value="manual">Finché non torno al programma</option>
-          </select>
-          <div class="toolbar" style="margin-top:12px;flex-wrap:wrap;gap:8px">
+          </select></div>
+          <div class="td-btns">
             <button class="btn primary" id="tdSet">Imposta temperatura</button>
             <button class="btn" id="tdOff">Spento</button>
             <button class="btn" id="tdResume">Torna al programma</button>
