@@ -202,6 +202,12 @@ class TadoPoller:
                      "temp": ((b.get("setting") or {}).get("temperature") or {}).get("celsius"),
                      "geo": b.get("geolocationOverride")} for b in blocks]}
             d["schedule"] = sched
+            d["names_t"] = time.time()
+            self._save()
+        elif self._age("names") >= self.DEV_EVERY:     # i nomi delle stanze si possono cambiare dall'app tado: rilettura ogni 6 ore, 1 richiesta
+            zones = self.api.get(p + "/zones")
+            d["zones"] = [{"id": z.get("id"), "name": z.get("name"), "type": z.get("type")} for z in zones]
+            d["names_t"] = time.time()
             self._save()
         if self._age("devices") >= self.DEV_EVERY:
             devs = self.api.get(p + "/devices")
