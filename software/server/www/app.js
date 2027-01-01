@@ -71,7 +71,7 @@ function tadoTile() {
   const target = r.power === "OFF" ? "riscaldamento spento" : r.target != null ? `chiede ${nf(r.target, 1)} °C${r.manual ? " (manuale)" : ""}` : "—";
   return `<div class="tile"><div class="k">🌡️ Termostato tado°</div><div class="v num">${nf(r.temp, 1)}<small> °C</small>${r.hum != null ? `<small style="margin-left:10px">💧 ${nf(r.hum)} %</small>` : ""}</div>
     <div class="s">${esc(target)}${r.link && r.link !== "ONLINE" ? " · ⚠️ termostato non collegato" : ""}</div>
-    <div class="s" style="font-size:12px">${stale ? "⚠️ " : ""}letto ${t.roomsAt ? fmtDay(Math.floor(t.roomsAt)) : "—"}${r.tempAt ? " · misura delle " + fmtT(isoT(r.tempAt)) : ""}</div></div>`;
+    <div class="s" style="font-size:12px">${stale ? "⚠️ " : ""}aggiornato ${r.tempAt ? "alle " + fmtT(isoT(r.tempAt)) : t.roomsAt ? fmtDay(Math.floor(t.roomsAt)) : "—"}</div></div>`;
 }
 let tdDraft = null, tdBusy = false;
 const tdUntilTxt = v => v === "next" ? "fino al prossimo cambio del programma" : v === "manual" ? "finché non torni al programma" : `per ${fmtDur(+v * 60)}`;
