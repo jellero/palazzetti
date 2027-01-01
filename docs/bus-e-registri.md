@@ -83,3 +83,23 @@ Il registro per **comandare** le uscite (test uscite del menu tecnico) non è no
 - `GET /api/analysis?h=24` calcola: cali di fiamma (fumi −30 °C in meno di 3 minuti) con tiraggio, obiettivo, ventola, coclea, caricatore e pulizia attorno a ogni calo; cali all'ora per potenza; attività di ogni ingresso e uscita; per ogni byte della zona, quante volte cambia, quanto segue i fumi e quanto più spesso cambia vicino ai cali.
 
 Primi risultati (31/12/2026–1/1/2027): a potenza 5 circa 6 cali all'ora con la ventola al massimo il 69% del tempo; a potenza 4 circa 2,7 cali all'ora con la ventola al massimo il 12% del tempo. Nei cali la centralina riduce la ventola da ~2.700 a ~2.000 giri; in una parte dei casi subito prima il tiraggio misurato sale di colpo.
+
+## Contatori della centralina (dal codice pubblico Palazzetti)
+
+Letti dalla scansione a rotazione, parole a 16 bit basso-alto. Significato preso da `Domochip/Palazzetti` (`src/Palazzetti.cpp`, `getCounters`).
+
+| Indirizzo | Significato | Valore letto il 1/1/2027 |
+|---|---|---|
+| `0x2066` | accensioni | 5 |
+| `0x206A` / `0x2068` | tempo in potenza, ore / minuti | 18 h 53 min |
+| `0x2070` / `0x206E` | tempo di riscaldamento, ore / minuti | 14 h 37 min |
+| `0x2076` / `0x2074` | dall'ultima manutenzione, ore / minuti | 14 h 37 min |
+| `0x207A` | errori di surriscaldamento | 0 |
+| `0x207C` | accensioni fallite | 0 |
+| `0x2084` / `0x2082` | tempo con corrente, ore / minuti | 231 h 36 min |
+
+I valori bassi fanno pensare che i contatori siano stati azzerati di recente.
+
+## Test delle uscite
+
+Il comando che la centralina usa per il test delle uscite non è nei manuali né nel codice Palazzetti pubblico (che legge `0x203C` ma non scrive mai le uscite). Per ricavarlo: caldaia spenta e fredda, test delle uscite dal menu tecnico del pannello; l'agente stampa le scritture del pannello (righe `P`), il servizio le salva (chiave `panel`) e la pagina le mostra in «Ingressi, uscite e test delle uscite».

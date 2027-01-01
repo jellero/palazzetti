@@ -155,7 +155,7 @@ class Link:
         self.p = None
         self.raw = {}          # addr -> (t, bytes)
         self.display = None
-        self.panel = []        # scritture viste sul bus fatte dal pannello: [(t, addr, bytes hex)]
+        self.panel = [tuple(x) for x in db.get("panel", [])]   # scritture del pannello viste sul bus: [(t, addr, bytes hex)], salvate
         self.lastline = 0
         self.waiters = {}      # addr -> Queue
         self.lock = threading.Lock()
@@ -213,7 +213,8 @@ class Link:
         elif line.startswith("P "):            # scrittura del pannello (per identificare i comandi, es. test uscite)
             m = re.match(r"P ([0-9A-F]{4}) ((?:[0-9a-f]{2} ?){6})$", line)
             if m:
-                self.panel = (self.panel + [(int(now), m.group(1), m.group(2))])[-100:]
+                self.panel = (self.panel + [(int(now), m.group(1), m.group(2))])[-200:]
+                db.put("panel", self.panel)
                 log(line)
         elif line.startswith("D "):
             self.lastline = now
@@ -732,7 +733,7 @@ def state(user):
             "plevelTh": {k: logic.params.get(n) for k, n in (("full", "98"), ("low", "99"), ("empty", "100"))},
             "blocks": logic.blocks, "restart": {k: logic.restart.get(k) for k in ("pending", "tries", "cause")},
             "mailReady": CFG.has_section("smtp"), "ioNames": db.get("ioNames", {}),
-            "panel": [{"t": t, "addr": a, "data": d} for t, a, d in link.panel[-30:]][::-1]}
+            "panel": [{"t": t, "addr": a, "data": d} for t, a, d in link.panel[-50:]][::-1], "counters": counters()}
 
 
 def history(h):
@@ -743,7 +744,7 @@ def history(h):
     else:
         since = now - int(h * 3600)
     span = now - since
-    bucket = 30 if span <= 3 * 3600 else 60 if span <= 12 * 3600 else 120
+    bucket = 30 if span <= 3 * 3600 else 60 if span <= 12 * 3600 else 120 if span <= 26 * 3600 else 300 if span <= 80 * 3600 else 600
     rows = db.q(f"""SELECT (t/{bucket})*{bucket} AS b, avg(t1), avg(t2), avg(t3), avg(t5), avg(dp), avg(rpm), max(pwr), max(status), avg(plevel), avg(dpt)
                     FROM samples WHERE t >= ? GROUP BY b ORDER BY b""", (since,))
     keys = ("t", "t1", "t2", "t3", "t5", "dp", "rpm", "pwr", "status", "plevel", "dpt")
@@ -779,6 +780,34 @@ KNOWN_BYTES = {0x2000: "obiettivo tiraggio (basso)", 0x2001: "obiettivo tiraggio
                0x2013: "stanza (alto)", 0x201C: "stato", 0x2020: "tiraggio misurato (basso)", 0x2021: "tiraggio misurato (alto)",
                0x2028: "giri ventola (basso)", 0x2029: "giri ventola (alto)", 0x202A: "potenza", 0x203A: "livello pellet cm",
                0x203C: "ingressi", 0x203E: "uscite", 0x2044: "comando accensione", 0x209A: "tempo coclea"}
+# nomi presi dal codice pubblico Palazzetti (Domochip/Palazzetti, src/Palazzetti.cpp), non ancora verificati tutti qui
+for _a, _n in {0x2004: "livello ventole 3/4", 0x2006: "versione pannello", 0x2008: "stato multifuoco",
+               0x200C: "sonda T04 (basso)", 0x200D: "sonda T04 (alto)", 0x2014: "sensore pellet capacitivo (grezzo)",
+               0x2022: "temperatura ambiente usata (basso)", 0x2024: "ventola 1 comando (basso)", 0x2025: "ventola 1 comando (alto)",
+               0x2026: "ventola 2 comando (basso)", 0x2027: "ventola 2 comando (alto)", 0x2030: "sensore pellet (schede tipo 5)",
+               0x2036: "ventola ambiente", 0x204C: "tipo di scheda", 0x204E: "orologio: secondi", 0x204F: "orologio: minuti",
+               0x2050: "orologio: ore", 0x2051: "orologio: giorno della settimana", 0x2052: "orologio: giorno", 0x2053: "orologio: mese",
+               0x2054: "orologio: anno", 0x2066: "contatore accensioni", 0x2068: "tempo in potenza (minuti)", 0x206A: "tempo in potenza (ore)",
+               0x206E: "tempo di riscaldamento (minuti)", 0x2070: "tempo di riscaldamento (ore)", 0x2074: "dalla manutenzione (minuti)",
+               0x2076: "dalla manutenzione (ore)", 0x207A: "errori di surriscaldamento", 0x207C: "accensioni fallite",
+               0x207E: "stato cronotermostato", 0x2081: "codice secondario dell'allarme", 0x2082: "tempo con corrente (minuti)",
+               0x2084: "tempo con corrente (ore)", 0x2090: "velocità pompa", 0x20A2: "ventola 3"}.items():
+    KNOWN_BYTES.setdefault(_a, _n + " · libreria Palazzetti")
+
+
+def counters():
+    """contatori interni della centralina, dall'ultima lettura a rotazione di 0x2060-0x2087 (parole basso-alto)"""
+    b = {}
+    for a, d in db.q("SELECT addr, data FROM regs WHERE addr BETWEEN 8288 AND 8320 GROUP BY addr HAVING t = max(t)"):
+        for i, x in enumerate(bytes.fromhex(d)):
+            b[a + i] = x
+    w = lambda a: b[a] | b[a + 1] << 8 if a in b and a + 1 in b else None
+    hm = lambda h, m: None if h is None or m is None else h * 60 + m % 100
+    if w(0x2066) is None:
+        return None
+    return {"ignitions": w(0x2066), "powerMin": hm(w(0x206A), w(0x2068)), "heatMin": hm(w(0x2070), w(0x206E)),
+            "serviceMin": hm(w(0x2076), w(0x2074)), "onMin": hm(w(0x2084), w(0x2082)),
+            "overTemp": w(0x207A), "ignFail": w(0x207C)}
 IO_BITS = [(0, 0x01, "i1"), (0, 0x02, "i2"), (0, 0x04, "i3"), (0, 0x08, "i4"), (0, 0x10, "x5"),
            (2, 0x01, "o1"), (2, 0x02, "o2"), (2, 0x04, "o3"), (2, 0x08, "o4"), (2, 0x10, "o5"), (2, 0x20, "o6")]
 
