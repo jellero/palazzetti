@@ -70,6 +70,9 @@ nav .badge { position: absolute; top: 4px; left: calc(50% + 8px); background: va
   nav .badge { position: static; }
   main { padding-bottom: 40px; }
 }
+.install-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 15px; }
+.install-bar span { flex: 1 1 100%; }
+.install-bar.hidden, #installBtn.hidden { display: none; }
 .demo-banner { font-size: 13px; color: var(--text-2); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; }
 h2 { font-size: 17px; margin: 26px 0 10px; }
 
@@ -256,6 +259,10 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
   </nav>
   <main>
     <div class="demo-banner hidden" id="offline"></div>
+    <div class="install-bar hidden" id="installBar">
+      <span>📲 Installa «Caldaia» sul telefono: si apre come un'app, a schermo intero.</span>
+      <button class="btn small primary" id="installGo">Installa</button><button class="btn small" id="installNo">Non ora</button>
+    </div>
 
     <section id="v-casa"></section>
 
@@ -294,6 +301,11 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
     </section>
 
     <section id="v-impostazioni" class="hidden">
+      <div class="set-card" id="installCard">
+        <h3>📲 App sul telefono</h3>
+        <p class="muted" id="installTxt" style="margin:0 0 10px"></p>
+        <button class="btn" id="installBtn">Installa l'app</button>
+      </div>
       <div class="set-card center">
         <h3>Caldaia</h3>
         <div class="onoff" id="onoffState"></div>
