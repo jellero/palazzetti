@@ -21,11 +21,13 @@ Il collegamento fisico (adattatore USB-TTL, sdoppiatore RJ45, pannello sempre co
 | `router/fumis_agent.lua` | Agente sul router: legge i registri ogni ~20 s e scrive solo i valori ammessi, rileggendoli per conferma |
 | `router/fumis_read.lua` | Lettura manuale di registri (solo lettura): `lua fumis_read.lua 201C 202A` |
 | `router/fumis_power.lua` | Imposta la potenza 1..5 dalla riga di comando |
+| `router/fumis_ponte.lua` | Ponte verso il bus per un programma di servizio sul PC (LabTools); si usa solo con il servizio caldaia fermo |
 | `server/app.py` | Servizio: collegamento con l'agente, storico, eventi, email, riavvio automatico, login, API, pagine |
 | `server/www/` | Interfaccia web (HTML/JS senza dipendenze) e catalogo allarmi in parole semplici |
 | `server/caldaia.service` | Unità systemd |
 | `server/set_mail_password.py` | Salva la password SMTP senza mostrarla |
 | `strumenti/` | Monitor passivo del bus e sorveglianza da PC, usati durante l'analisi |
+| `strumenti/ponte_com.py` | Collega una COM virtuale (com0com) al bus attraverso server e router, per usare LabTools a distanza, e registra tutto il traffico |
 
 Solo libreria standard: Python 3.10+ sul server, Lua 5.1 e `coreutils-stty` sul router.
 

@@ -163,6 +163,10 @@ td.iostate { white-space: normal; min-width: 80px; }
   #ioTable td.wrap { min-width: 130px; }
 }
 .btn.small { padding: 4px 10px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+#otTable td.wrap { min-width: 0; }
+#otTable td.ot { white-space: nowrap; width: 1%; }
+#otTable td.ot .btn { margin-left: 6px; min-width: 64px; }
 .tag { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px dashed var(--text-2); color: var(--text-2); }
 .group-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; }
 .group-sum div { display: flex; justify-content: space-between; gap: 10px; }
@@ -351,15 +355,17 @@ td input[type=number] { width: 80px; padding: 5px 8px; border: 1px solid var(--l
         <summary>Ingressi, uscite e test delle uscite</summary>
         <div class="testbox">
           <h4>🔧 Test delle uscite (accendere un'uscita per N secondi)</h4>
-          <p><b>Non ancora disponibile.</b> Il comando che la centralina Fumis usa per il test delle uscite non è scritto in nessun manuale né nel codice Palazzetti pubblico, e provare comandi a caso sulla caldaia non è sicuro. Si può ricavare una volta sola dal pannello:</p>
-          <ol>
-            <li>caldaia spenta e fredda;</li>
-            <li>dal pannello entra nel menu tecnico e avvia il test delle uscite;</li>
-            <li>accendi e spegni le uscite una alla volta, lasciando qualche secondo tra una e l'altra.</li>
-          </ol>
-          <p>L'app registra qui sotto ogni comando che il pannello manda, anche se il servizio viene riavviato, e nella tabella sopra vedi quale uscita si accende. Con quei comandi aggiungo i pulsanti «Prova per N secondi».</p>
+          <p>Accende <b>una uscita alla volta</b> per pochi secondi, per controllare che funzioni. Si spegne da sola allo scadere del tempo, anche se internet cade (lo spegnimento lo fa il router vicino alla caldaia).</p>
+          <ul style="margin:4px 0;padding-left:20px;font-size:14px">
+            <li>Solo a <b>caldaia spenta</b>. Resistenza e coclea solo a <b>caldaia fredda</b> (fumi sotto <span id="otCold">50</span> °C).</li>
+            <li>La coclea fa cadere pellet nel braciere: dopo la prova svuotalo prima di riaccendere.</li>
+            <li>Comando ricavato da Palazzetti LabTools il 01/01/2027. La ventola aria c'è solo su alcuni modelli.</li>
+          </ul>
+          <div class="toolbar" style="margin:8px 0 4px"><label class="sw"><input type="checkbox" id="otEnable"><span></span></label><span>Abilita il test</span><button class="btn small danger" id="otStop" style="margin-left:auto">Spegni tutto</button></div>
+          <div id="otActive" class="warnline hidden" style="margin:6px 0"></div>
+          <div class="tablewrap"><table id="otTable"></table></div>
         </div>
-        <p class="muted" style="font-size:14px">Stato letto dalla caldaia ogni 20 secondi. I nomi vengono da una tabella Fumis e da quello che si è visto su questa caldaia: puoi cambiarli con «Rinomina».</p>
+        <p class="muted" style="font-size:14px">Stato letto dalla caldaia a ogni giro di lettura (vedi Impostazioni). I nomi vengono da una tabella Fumis e da quello che si è visto su questa caldaia: puoi cambiarli con «Rinomina».</p>
         <div class="tablewrap" style="margin-bottom:10px"><table id="ioTable"></table></div>
         <h4 class="anh">Comandi mandati dal pannello</h4>
         <div class="tablewrap" style="margin-bottom:14px"><table id="panelLog"></table></div>

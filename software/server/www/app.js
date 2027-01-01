@@ -411,7 +411,44 @@ function renderIO() {
   });
   $("#panelLog").innerHTML = (D.panel || []).length ? `<thead><tr><th>Quando</th><th>Registro</th><th>Dati</th></tr></thead><tbody>${D.panel.map(p => `<tr><td class="num">${fmtTs(p.t)}</td><td class="num">0x${p.addr}</td><td class="num">${p.data}</td></tr>`).join("")}</tbody>`
     : `<tbody><tr><td class="muted">Nessun comando del pannello registrato finora.</td></tr></tbody>`;
+  renderOutTest();
 }
+/* test delle uscite: una uscita alla volta per N secondi, spenta a tempo dal router */
+const otSecs = {};
+let otEnd = 0, otTick = null;
+function renderOutTest() {
+  const T = D.outTest; if (!T) return;
+  const off = D.now.status === 0, fumi = D.now.t3, act = T.active, en = $("#otEnable").checked;
+  $("#otCold").textContent = T.coldFumi;
+  otEnd = act ? Date.now() + act.left * 1000 : 0;
+  const why = o => !D.now.online ? "caldaia non collegata" : !off ? "solo a caldaia spenta"
+    : o.cold && (fumi == null || fumi >= T.coldFumi) ? `fumi a ${fumi ?? "?"} °C: aspetta che si raffreddi` : act ? "un'altra prova è in corso" : "";
+  const choices = o => [5, 10, 20, 30, 60, 120, 300].filter(v => v <= o.max);
+  $("#otTable").innerHTML = `<thead><tr><th>Uscita</th><th class="r">Durata</th></tr></thead><tbody>` + T.outputs.map(o => {
+    const w = why(o), sel = otSecs[o.mask] || Math.min(10, o.max), on = act && act.mask === o.mask;
+    return `<tr><td class="wrap"><b>${esc(o.name)}</b><div class="muted" style="font-size:12px">massimo ${o.max} s${o.cold ? " · solo a caldaia fredda" : ""}${w && !on ? " · " + esc(w) : ""}</div></td>
+      <td class="r ot"><select data-otsecs="${o.mask}">${choices(o).map(v => `<option value="${v}"${v === sel ? " selected" : ""}>${v} s</option>`).join("")}</select>
+      ${on ? `<b>accesa</b>` : `<button class="btn small" data-ot="${o.mask}"${!en || w ? " disabled" : ""}>Prova</button>`}</td></tr>`;
+  }).join("") + `</tbody>`;
+  document.querySelectorAll("[data-otsecs]").forEach(el => el.onchange = () => { otSecs[el.dataset.otsecs] = +el.value; });
+  document.querySelectorAll("[data-ot]").forEach(bt => bt.onclick = () => {
+    const o = T.outputs.find(x => x.mask === +bt.dataset.ot), secs = otSecs[o.mask] || Math.min(10, o.max);
+    ask("Test delle uscite", `${o.name} accesa per ${secs} secondi`,
+      o.mask === 8 ? "La coclea fa cadere pellet nel braciere: svuotalo prima di riaccendere." : "Si spegne da sola allo scadere del tempo.",
+      () => send({ what: "outtest", value: o.mask, secs }, `${o.name} accesa per ${secs} secondi`), "Accendi");
+  });
+  $("#otStop").disabled = !D.now.online;
+  clearInterval(otTick);
+  const tick = () => {
+    const left = Math.max(0, Math.round((otEnd - Date.now()) / 1000)), o = act && T.outputs.find(x => x.mask === act.mask);
+    $("#otActive").classList.toggle("hidden", !act);
+    if (act) $("#otActive").textContent = left > 0 ? `In prova: ${o ? o.name : "uscita"} — si spegne tra ${left} s` : `In prova: ${o ? o.name : "uscita"} — spegnimento in corso…`;
+  };
+  tick(); if (act) otTick = setInterval(tick, 1000);
+}
+$("#otEnable").onchange = () => renderOutTest();
+$("#otStop").onclick = () => send({ what: "outtest", value: 0 }, "Uscite spente");
+
 function renderAudit() {
   $("#audit").innerHTML = `<thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th><th class="r">Da</th><th class="r">A</th><th>Esito</th></tr></thead><tbody>` +
     (D.audit.length ? D.audit.map(a => `<tr><td class="num">${fmtDay(a.t)}</td><td>${esc(a.user)}</td><td class="wrap">${esc(a.what)}</td><td class="r num">${esc(a.old)}</td><td class="r num">${esc(a.new)}</td><td>${a.result === "OK" ? "✅" : "❌ " + esc(a.result)}</td></tr>`).join("")
